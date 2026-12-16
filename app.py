@@ -3637,7 +3637,13 @@ elif seccion == "Gallery":
                             'descartar': '❌'
                         }.get(estado, '❓')
                         
-                        status_display = {"pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(estado, {"pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(estado, estado.capitalize()))
+                        estado_traducciones = {
+                            "pendiente": "Pending",
+                            "aceptar": "Approved",
+                            "ajustar": "Needs Revision",
+                            "descartar": "Rejected"
+                        }
+                        status_display = estado_traducciones.get(estado, estado.capitalize())
                         st.metric(f"{emoji_estado} Status", status_display)
                 
                 with col_info:
@@ -3659,11 +3665,11 @@ elif seccion == "Gallery":
                                         background: rgba(100,116,139,0.2); padding: 6px 12px; border-radius: 8px;">
                                 {row.get('image_id', 'N/A')}
                             </span>
-                            <span style="background: {estado_colors.get(estado, '#64748b')}22; 
-                                        color: {estado_colors.get(estado, '#64748b')}; 
+                            <span style="background: {estado_colors.get(estado, '#64748b')}22;
+                                        color: {estado_colors.get(estado, '#64748b')};
                                         padding: 6px 14px; border-radius: 20px; font-size: 0.8rem; font-weight: 600;
                                         text-transform: uppercase;">
-                                {"pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(estado, estado)
+                                {status_display}
                             </span>
                         </div>
                         <h2 style="color: #f8fafc; margin: 0 0 8px 0; font-size: 1.6rem;">
