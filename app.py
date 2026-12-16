@@ -19,7 +19,7 @@ import math
 from services.image_generator import generar_imagen
 from services.image_generator import obtener_estadisticas
 
-# Imports de OpenAI (con manejo de errores)
+# OpenAI imports (with error handling)
 try:
     from services.openai_eval import evaluar_imagen_prompt
     OPENAI_EVAL_AVAILABLE = True
@@ -35,7 +35,7 @@ except ImportError:
 import csv
 import base64
 ASSETS = Path("assets")
-ASSETS.mkdir(parents=True, exist_ok=True)  # pon tu imagen en assets/hero_gen-edviz.png
+ASSETS.mkdir(parents=True, exist_ok=True)  # place your image in assets/hero_gen-edviz.png
 HERO_IMG = ASSETS / "hero_gen-edviz.png"
 IA_CSV = Path("data/ia_evaluations/ia_eval.csv")
 IA_CSV.parent.mkdir(parents=True, exist_ok=True)
@@ -56,17 +56,17 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(page_title="GEN-EDViz Monitor", layout="wide", initial_sidebar_state="collapsed")
 
-# Cargar configuración LLM desde ENV y, solo si existe, desde secrets.toml
+# Load LLM configuration from ENV and, only if available, from secrets.toml
 from pathlib import Path
 
 def _safe_load_secrets_to_env():
     KEYS = ("LLM_ENABLE","LLM_PROVIDER","OPENAI_API_KEY","LLM_MODEL","OLLAMA_URL","OLLAMA_MODEL")
 
-    # 1) Si ya están en variables de entorno, no hacemos nada más
+    # 1) If they are already in environment variables, do nothing else
     if all(os.getenv(k) for k in KEYS):
         return
 
-    # 2) Sólo intentamos leer st.secrets si realmente hay un secrets.toml presente
+    # 2) Only try to read st.secrets if a secrets.toml file is present
     user_secrets = Path.home() / ".streamlit" / "secrets.toml"
     proj_secrets = Path(__file__).parent / ".streamlit" / "secrets.toml"
     if user_secrets.exists() or proj_secrets.exists():
@@ -75,29 +75,29 @@ def _safe_load_secrets_to_env():
                 if k in st.secrets and not os.getenv(k):
                     os.environ[k] = str(st.secrets[k])
         except Exception:
-            # Si algo falla, seguimos sin romper la app
+            # If anything fails, continue without interrupting the app
             pass
 
 _safe_load_secrets_to_env()
 
 def evaluar_imagen_prompt_simulada(tema, concepto, prompt):
     """
-    Simula la evaluación IA de una imagen + prompt.
-    Luego esta función se reemplaza por GPT-4o.
+    Simulates the AI assessment of an image and its prompt.
+    This function is later replaced by GPT-4o.
     """
 
     errores_posibles = [
-        "No se detectan errores conceptuales.",
-        "La estructura no representa correctamente el orden de recorrido.",
-        "La imagen puede inducir confusión en nodos visitados.",
-        "El concepto se presenta de forma estática cuando es dinámico."
+        "No conceptual errors were detected.",
+        "The structure does not correctly represent the traversal order.",
+        "The image may cause confusion about visited nodes.",
+        "The concept is presented statically even though it is dynamic."
     ]
 
     recomendaciones_posibles = [
-        "Resaltar el nodo actual en cada paso del algoritmo.",
-        "Usar flechas direccionales más claras.",
-        "Agregar numeración de pasos del algoritmo.",
-        "Reducir elementos visuales distractores."
+        "Highlight the current node at each step of the algorithm.",
+        "Use clearer directional arrows.",
+        "Add step numbers to the algorithm.",
+        "Reduce distracting visual elements."
     ]
 
     resultado = {
@@ -116,12 +116,12 @@ def extraer_puntaje(valor):
     if pd.isna(valor):
         return None
     
-    # Buscar patrón tipo "3/5"
+    # Look for a pattern such as "3/5"
     match = re.search(r"(\d+(?:\.\d+)?)\s*/\s*5", str(valor))
     if match:
         return float(match.group(1))
     
-    # Si ya es número limpio
+    # If the value is already a clean number
     try:
         return float(valor)
     except:
@@ -153,7 +153,7 @@ def guardar_eval_ia(row, resultado):
         ])
 
 def rerun():
-    # Compatible con versiones nuevas y antiguas
+    # Compatible with newer and older versions
     if hasattr(st, "rerun"):
         st.rerun()
     else:
@@ -161,8 +161,8 @@ def rerun():
 
 def _safe_path(v) -> str:
         """
-        Devuelve '' si v es None / NaN / 'nan'.
-        Si viene algo válido, devuelve str(v). No valida existencia en disco.
+        Returns an empty string if v is None / NaN / 'nan'.
+        If a valid value is provided, returns str(v). Does not check whether the file exists on disk.
         """
         if v is None:
             return ""
@@ -171,7 +171,7 @@ def _safe_path(v) -> str:
         s = str(v).strip()
         return "" if s.lower() == "nan" else s
 
-# ==== HELPERS para generación automática de preguntas/distractores ====
+# ==== HELPERS FOR AUTOMATIC QUESTION / DISTRACTOR GENERATION ====
 def _norm_txt(s: str) -> str:
     s = (s or "")
     if not isinstance(s, str):
@@ -198,19 +198,19 @@ def _tfidf_distractors(correct: str,
                        corpus_ids: list[str] | None = None,
                        k: int = 3) -> list[str]:
     """
-    Devuelve hasta k prompts de corpus similares al 'correct' (sin repetir el correcto).
+    Returns up to k corpus prompts similar to 'correct' (without repeating the correct one).
     """
     correct_n = _norm_txt(correct)
     if not correct_n:
         return []
-    # Construimos el corpus con el correcto como query
+    # Build the corpus with the correct option as the query
     base = [correct_n] + [ _norm_txt(x) for x in corpus_prompts ]
     try:
         X = TfidfVectorizer(min_df=1).fit_transform(base)
         sims = cosine_similarity(X[0:1], X[1:]).ravel()
         order = sims.argsort()[::-1]
     except Exception:
-        # fallback por si hay algún problema con TF-IDF
+        # Fallback in case of a TF-IDF issue
         order = list(range(len(corpus_prompts)))
 
     out, seen = [], set()
@@ -236,42 +236,42 @@ def cargar_catalogo():
 
 def _mutate_prompt(p: str) -> str:
     """
-    Pequeñas mutaciones verosímiles (para respaldo).
-    Cambia términos comunes en ED o adjetivos sin destruir el sentido general.
+    Small, plausible mutations (as a fallback).
+    Changes common Data Structures terms or adjectives without altering the overall meaning.
     """
     p = _norm_txt(p)
     if not p:
         return ""
-    # Cambios típicos en ED
+    # Common Data Structures substitutions
     swaps = [
         (r"\bBFS\b", "DFS"), (r"\bDFS\b", "BFS"),
         (r"\bmin-heap\b", "max-heap"), (r"\bmax-heap\b", "min-heap"),
         (r"\bárbol\b", "grafo"), (r"\bgrafo\b", "árbol"),
         (r"\bcola(s)?\b", "pila"), (r"\bpila(s)?\b", "cola"),
-        (r"\bdirigido\b", "no dirigido"), (r"\bno dirigido\b", "dirigido"),
+        (r"\bdirigido\b", "undirected"), (r"\bno dirigido\b", "directed"),
     ]
     for pat, rep in swaps:
         if re.search(pat, p, flags=re.I):
             return re.sub(pat, rep, p, count=1, flags=re.I)
 
-    # Cambios de “tono”
+    # Tone adjustments
     alt = {
-        "claro": "detallado",
-        "simple": "complejo",
-        "detallado": "simple",
-        "esquemático": "realista",
-        "realista": "esquemático",
+        "clear": "detailed",
+        "simple": "complex",
+        "detailed": "simple",
+        "schematic": "realistic",
+        "realistic": "schematic",
     }
     for k, v in alt.items():
         if re.search(rf"\b{k}\b", p, flags=re.I):
             return re.sub(rf"\b{k}\b", v, p, count=1, flags=re.I)
 
-    # Fallback: reordenar ligeramente una frase final (muy simple)
+    # Fallback: slightly reorder a final phrase (very simple)
     return p + " con variaciones menores"
 
 def _pick_concept_distractors(correct: str, k: int = 3) -> list[str]:
     """
-    Elige conceptos similares del catálogo (mismo dominio) que no sean el correcto.
+    Selects similar concepts from the catalog (same domain) that are not the correct answer.
     Si hay rapidfuzz, prioriza por similitud; si no, usa SequenceMatcher.
     """
     pool = df_meta.get("concepto", pd.Series([], dtype=str)).fillna("").astype(str).tolist()
@@ -299,7 +299,7 @@ def _pick_concept_distractors(correct: str, k: int = 3) -> list[str]:
             break
     return out
 
-# ➜ coloca este bloque junto a tus helpers de query params
+# ➜ Place this block alongside your query parameter helpers
 def _qp_get():
     try:    return dict(st.query_params)
     except: return st.experimental_get_query_params()
@@ -331,7 +331,7 @@ def _clear_sid_url():
 # ==== FIN HELPERS ====
 
 
-# ========= LLM CONFIG & HELPERS (opcional) ====================================
+# ========= LLM CONFIG & HELPERS (optional) ====================================
 LLM_ENABLE   = os.getenv("LLM_ENABLE", "0") == "1"
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai")      # "openai" | "ollama"
 LLM_MODEL    = os.getenv("LLM_MODEL", "gpt-4o-mini")    # para openai
@@ -343,31 +343,31 @@ def llm_generate_distractors(correct: str,
                              k: int = 3,
                              concept_hint: str = "",
                              topic: str = "") -> list[str]:
-    """Devuelve hasta k distractores en español usando LLM. Si LLM está apagado o falla: []."""
+    """Returns up to k distractors in English using an LLM. Returns [] if the LLM is disabled or fails."""
     if not LLM_ENABLE:
         return []
 
     sys_msg = (
-        "Eres un asistente para un docente de Estructuras de Datos. "
-        "Devuelve opciones INCORRECTAS pero plausibles y en español. "
-        "Entrega SOLO una lista de ítems, uno por línea, sin numeración, sin comillas."
+        "You are an assistant for a Data Structures instructor. "
+        "Return INCORRECT but plausible options in English. "
+        "Return ONLY a list of items, one per line, without numbering or quotation marks."
     )
     if mode == "prompt":
         user_msg = (
-            f"Tema: {topic or 'NA'}\n"
-            f"Concepto central: {concept_hint or 'NA'}\n"
-            f"Dado este prompt CORRECTO usado para generar la imagen, produce {k} prompts "
-            f"alternativos que sean verosímiles pero incorrectos (mismo estilo/longitud):\n\n"
-            f"CORRECTO:\n{correct}\n"
-            "No repitas el significado del correcto."
+            f"Topic: {topic or 'NA'}\n"
+            f"Central concept: {concept_hint or 'NA'}\n"
+            f"Given this CORRECT prompt used to generate the image, produce {k} alternative prompts "
+            f"that are plausible but incorrect (same style/length):\n\n"
+            f"CORRECT:\n{correct}\n"
+            "Do not repeat the meaning of the correct option."
         )
     else:
         user_msg = (
-            f"Tema: {topic or 'Estructuras de Datos'}\n"
-            f"Dado este concepto CORRECTO representado por la imagen, devuelve {k} nombres de conceptos "
-            f"del mismo dominio que suelen confundirse pero sean incorrectos:\n\n"
-            f"CORRECTO:\n{correct}\n"
-            "Una opción por línea. No repitas el correcto."
+            f"Topic: {topic or 'Data Structures'}\n"
+            f"Given this CORRECT concept represented by the image, return {k} concept names "
+            f"from the same domain that are commonly confused with it but are incorrect:\n\n"
+            f"CORRECT:\n{correct}\n"
+            "One option per line. Do not repeat the correct option."
         )
 
     try:
@@ -438,36 +438,36 @@ def llm_generate_mcq_items(prompt_docente: str,
     if not LLM_ENABLE:
         return []
 
-    # 1) Prepara contexto opcional de imágenes curadas
+    # 1) Prepare optional context from curated images
     image_pool = []
     if usar_catalogo and catalog_rows:
-        # Solo aceptadas del tema
+        # Only approved images from the topic
         for r in catalog_rows:
             image_pool.append({"image_id": str(r["image_id"]), "concepto": str(r["concepto"])})
 
     sys_msg = (
-        "Eres un generador de reactivos de opción múltiple para Estructuras de Datos. "
-        "Devuelve EXCLUSIVAMENTE un JSON con una lista 'items'. Cada item tiene: "
-        "stem (string), options (lista de 4 strings únicas), correct_idx (0..3), image_id (string o vacío). "
+        "You are a multiple-choice question generator for Data Structures. "
+        "Return ONLY a JSON object with an 'items' list. Each item has: "
+        "stem (string), options (a list of 4 unique strings), correct_idx (0..3), image_id (string or empty). "
         "No incluyas explicaciones ni formato adicional."
     )
 
     if image_pool:
         pool_text = "\n".join([f"- {p['image_id']}: {p['concepto']}" for p in image_pool])
         user_msg = (
-            f"Tema: {tema}\n"
-            f"Genera {n_items} preguntas de opción múltiple en español (dificultad media), "
-            f"alineadas a competencias del tema. Si puedes, asigna una imagen de esta lista "
-            f"coherente con el stem (usa el image_id exacto):\n{pool_text}\n\n"
-            f"Instrucción del docente: {prompt_docente}\n"
-            "Responde solo con JSON válido: {\"items\": [...]}"
+            f"Topic: {tema}\n"
+            f"Generate {n_items} medium-difficulty multiple-choice questions in English, "
+            f"aligned with the topic competencies. If possible, assign an image from this list "
+            f"that matches the question stem (use the exact image_id):\n{pool_text}\n\n"
+            f"Instructor instructions: {prompt_docente}\n"
+            "Respond only with valid JSON: {\"items\": [...]}"
         )
     else:
         user_msg = (
-            f"Tema: {tema}\n"
-            f"Genera {n_items} preguntas de opción múltiple en español (dificultad media). "
-            f"Instrucción del docente: {prompt_docente}\n"
-            "Responde solo con JSON válido: {\"items\": [...]}"
+            f"Topic: {tema}\n"
+            f"Generate {n_items} medium-difficulty multiple-choice questions in English. "
+            f"Instructor instructions: {prompt_docente}\n"
+            "Respond only with valid JSON: {\"items\": [...]}"
         )
 
     # 2) Llamada al proveedor
@@ -502,7 +502,7 @@ def llm_generate_mcq_items(prompt_docente: str,
     except Exception:
         return []
 
-    # 4) Validación y limpieza
+    # 4) Validation and cleanup
     out = []
     for it in items:
         stem = _norm_txt(it.get("stem",""))
@@ -521,12 +521,12 @@ def llm_generate_mcq_items(prompt_docente: str,
     return out
 
 
-# ==== GENERADOR AUTOMÁTICO DE PREGUNTAS DESDE CATÁLOGO (Bloque B) ====
+# ==== AUTOMATIC QUESTION GENERATOR FROM CATALOG (Block B) ====
 def auto_generate_questions_from_catalog(
     df_meta: pd.DataFrame,
     mode: str = "concepto",         # "concepto" | "prompt"
     topic_filter: str | None = None,
-    state_filter: str = "aceptar",   # "aceptar" | "pendiente" | "ajustar" | "descartar" | "(todos)"
+    state_filter: str = "aceptar",   # "aceptar" | "pendiente" | "ajustar" | "descartar" | "(all)"
     n_questions: int = 5,
     k_distractors: int = 3,
     strategy: str = "mix",           # "tfidf" | "mutacion" | "llm" | "mix"
@@ -536,38 +536,38 @@ def auto_generate_questions_from_catalog(
     Devuelve una lista de items tipo:
         {"stem": str, "options": [str,str,str,str], "correct_idx": int,
          "image_path": str, "image_id": str}
-    mode="concepto": opciones son conceptos; stem: '¿Qué concepto representa la imagen?'
-    mode="prompt"  : opciones son prompts;  stem: 'Selecciona el prompt correcto...'
+    mode="concepto": options are concepts; stem: 'Which concept does the image represent?'
+    mode="prompt"  : opciones son prompts;  stem: 'Select the correct prompt...'
     """
     rng = random.Random(seed or 0)
 
-    # --- 1) Filtrar base ---
+    # --- 1) Filter the base dataset ---
     view = df_meta.copy()
-    # imagen existente en disco
+    # Image file exists on disk
     view["ruta"] = view["ruta"].astype(str).fillna("")
     view = view[view["ruta"].apply(lambda p: bool(_safe_path(p)))]
 
-    if topic_filter and topic_filter not in ("", "(todos)"):
+    if topic_filter and topic_filter not in ("", "(all)"):
         view = view[view["tema"] == topic_filter]
 
-    if state_filter and state_filter not in ("", "(todos)"):
+    if state_filter and state_filter not in ("", "(all)"):
         view = view[view["estado"] == state_filter]
 
     if mode == "prompt":
-        # solo filas con prompt no vacío
+        # Only rows with a non-empty prompt
         view = view[view["prompt"].fillna("").astype(str).str.strip() != ""]
 
     if view.empty:
         return []
 
-    # --- 2) Preparar corpus para distractores ---
-    # corpus de prompts (para TF-IDF o LLM en modo prompt)
+    # --- 2) Prepare the corpus for distractors ---
+    # Prompt corpus (for TF-IDF or LLM in prompt mode)
     corpus_prompts = view["prompt"].fillna("").astype(str).tolist()
-    # pool de conceptos (para modo concepto)
+    # Concept pool (for concept mode)
     pool_conceptos = view["concepto"].fillna("").astype(str).tolist()
 
-    # --- 3) Sampling de imágenes ---
-    # Tomamos un subconjunto de filas al azar (sin replacement) hasta n_questions
+    # --- 3) Image sampling ---
+    # Randomly select up to n_questions rows without replacement
     idxs = list(view.index)
     rng.shuffle(idxs)
     idxs = idxs[:min(n_questions, len(idxs))]
@@ -584,26 +584,26 @@ def auto_generate_questions_from_catalog(
 
         if mode == "concepto":
             correct = concepto if concepto else "concepto"
-            # Distractores por similitud de texto en el pool + LLM opcional
+            # Distractors based on text similarity in the pool + optional LLM
             dists = _pick_concept_distractors(correct, k=k_distractors)
             if LLM_ENABLE and strategy in ("llm", "mix"):
                 d_llm = llm_generate_distractors(correct, mode="concepto", k=k_distractors, concept_hint=concepto, topic=tema)
                 dists += d_llm
-            # fallback si falta: usa conceptos aleatorios del pool
+            # Fallback if needed: use random concepts from the pool
             if len(dists) < k_distractors:
                 fallback = [c for c in pool_conceptos if _norm_txt(c).lower() != _norm_txt(correct).lower()]
                 rng.shuffle(fallback)
                 dists += fallback[: (k_distractors - len(dists))]
 
             opts = _ensure_unique_options([correct] + dists)[: (1 + k_distractors)]
-            # barajar y calcular índice correcto
+            # Shuffle options and calculate the correct index
             rng.shuffle(opts)
             correct_idx = opts.index(correct) if correct in opts else 0
 
-            stem = f"¿Qué concepto representa la imagen mostrada? (Tema: {tema})"
+            stem = f"Which concept does the displayed image represent? (Topic: {tema})"
 
         else:  # mode == "prompt"
-            # Si no hay prompt, salta esta fila
+            # If there is no prompt, skip this row
             if not prompt:
                 continue
 
@@ -611,7 +611,7 @@ def auto_generate_questions_from_catalog(
             cand = []
 
             if strategy in ("tfidf", "mix"):
-                # similares por TF-IDF
+                # Similar prompts using TF-IDF
                 cand += _tfidf_distractors(prompt, [p for p in corpus_prompts if _norm_txt(p)], k=k_distractors*2)
 
             if strategy in ("mutacion", "mix"):
@@ -632,7 +632,7 @@ def auto_generate_questions_from_catalog(
             # limpieza + recorte
             cand = [c for c in _ensure_unique_options(cand) if _norm_txt(c).lower() != _norm_txt(prompt).lower()]
             if len(cand) < k_distractors:
-                # fallback: mini variaciones
+                # Fallback: minor variations
                 while len(cand) < k_distractors:
                     cand.append(_mutate_prompt(prompt))
                 cand = _ensure_unique_options(cand)
@@ -641,7 +641,7 @@ def auto_generate_questions_from_catalog(
             rng.shuffle(opts)
             correct_idx = opts.index(prompt) if prompt in opts else 0
 
-            stem = f"Selecciona el prompt correcto usado para generar esta imagen (Tema: {tema}, Concepto: {concepto})."
+            stem = f"Select the correct prompt used to generate this image (Topic: {tema}, Concept: {concepto})."
 
         item = {
             "stem": stem,
@@ -656,13 +656,13 @@ def auto_generate_questions_from_catalog(
 # ==== FIN Bloque B ====
 
 
-# Asegura carpetas
+# Ensure folders exist
 BASE = Path("data")
 IMG_DIR = BASE / "imagenes"
 BASE.mkdir(exist_ok=True, parents=True)
 IMG_DIR.mkdir(exist_ok=True, parents=True)
 
-# ===== Config simple (PIN docente y código de clase) =====
+# ===== Basic configuration (instructor PIN and class code) =====
 CONFIG_PATH = BASE / "config.json"
 
 DEFAULT_CONFIG = {
@@ -682,12 +682,12 @@ def _img_b64(path: Path):
         return base64.b64encode(path.read_bytes()).decode()
     return None
 
-    # ========== HELPER: GUARDAR EN CATÁLOGO ==========
-    # ⚠️ DEBE estar ANTES del bloque elif seccion == "AI Image Generator"
-    # Pega esto justo antes del elif correspondiente en tu app.py
+    # ========== HELPER: SAVE TO CATALOG ==========
+    # ⚠️ MUST appear BEFORE the elif seccion == "AI Image Generator" block
+    # Paste this immediately before the corresponding elif in your app.py
 
 def _guardar_imagen_catalogo(image_bytes, img_data, modelo_key, modelo_display, revised_prompt=""):
-    """Guarda una imagen en el catálogo CSV con métricas calculadas."""
+    """Saves an image to the CSV catalog along with calculated metrics."""
     import pandas as pd
     from uuid import uuid4
     from datetime import datetime
@@ -737,7 +737,7 @@ def _guardar_imagen_catalogo(image_bytes, img_data, modelo_key, modelo_display, 
         df_catalogo = pd.DataFrame([nueva_fila])
 
     df_catalogo.to_csv(catalogo_path, index=False, encoding="utf-8")
-    st.success(f"✅ Guardado ({modelo_display}) | WCAG: {wcag_val:.2f} | Bordes: {edge_val:.3f}")
+    st.success(f"✅ Saved ({modelo_display}) | WCAG: {wcag_val:.2f} | Bordes: {edge_val:.3f}")
     st.session_state.imagen_generada = None
     rerun()
 
@@ -751,7 +751,7 @@ def load_config():
         return json.load(f)
 CFG = load_config()
 
-# --- Session Manager (persistencia de login) ---
+# --- Session Manager (login persistence) ---
 SESSIONS_PATH = BASE / "sessions.json"
 def _sess_load():
     return (json.load(open(SESSIONS_PATH, "r", encoding="utf-8"))
@@ -762,9 +762,9 @@ def _sess_save(d):
     with open(SESSIONS_PATH, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, indent=2)
 
-# --- Query params helpers (SOLO API nueva) ---
+# --- Query parameter helpers (NEW API ONLY) ---
 def _get_sid_from_url():
-    # Devuelve None si no hay ?sid=
+    # Returns None if ?sid= is not present
     sid = st.query_params.get("sid")
     return sid if sid else None
 
@@ -779,7 +779,7 @@ def _clear_sid_url():
 
 
 def restore_auth_from_sid():
-    """Restaura auth si hay ?sid= en la URL y no estamos logueados."""
+    """Restores authentication if ?sid= is present in the URL and the user is not logged in."""
     sid = _get_sid_from_url()
     if sid and not st.session_state.get("auth_ok", False):
         sessions = _sess_load()
@@ -796,7 +796,7 @@ def restore_auth_from_sid():
     return False
 
 def persist_current_auth():
-    """Guarda la sesión actual en disco y deja ?sid= en la URL."""
+    """Saves the current session to disk and keeps ?sid= in the URL."""
     sid = st.session_state.get("sid") or uuid4().hex
     st.session_state["sid"] = sid
     sessions = _sess_load()
@@ -811,7 +811,7 @@ def persist_current_auth():
     _set_sid_url(sid)
 
 def clear_persisted_auth():
-    """Cierra sesión: borra de disco y limpia la URL."""
+    """Signs out: removes the session from disk and clears the URL."""
     sid = st.session_state.get("sid")
     sessions = _sess_load()
     if sid in sessions:
@@ -821,22 +821,22 @@ def clear_persisted_auth():
         st.session_state.pop(k, None)
     _clear_sid_url()
 
-# ===== Status de autenticación =====
-# Status base
+# ===== Authentication status =====
+# Base status values
 for k, v in {"auth_ok": False, "auth_role": None, "auth_name": "", "class_code": "", "last_login_err": ""}.items():
     if k not in st.session_state: st.session_state[k] = v
 
-# Restaura si hay ?sid= y no estamos logueados aún
+# Restore the session if ?sid= is present and the user is not logged in yet
 restore_auth_from_sid()
 
 # -------------------------------------------------------
 # LOGIN MEJORADO V3 - GEN-EDViz Monitor
-# Diseño más impactante con mejores colores y animaciones
-# REEMPLAZA desde "if not st.session_state.auth_ok:" hasta "st.stop()"
+# More engaging design with improved colors and animations
+# REPLACE everything from "if not st.session_state.auth_ok:" through "st.stop()"
 # -------------------------------------------------------
 
 if not st.session_state.auth_ok:
-    # ========== CSS COMPLETO ==========
+    # ========== COMPLETE CSS ==========
     st.markdown("""
     <style>
     /* ===== IMPORTS DE FUENTES ===== */
@@ -861,7 +861,7 @@ if not st.session_state.auth_ok:
         font-family: 'Outfit', sans-serif !important;
     }
     
-    /* ===== FONDO CON GRADIENTE ANIMADO ===== */
+    /* ===== ANIMATED GRADIENT BACKGROUND ===== */
     .stApp {
         background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 25%, #16213e 50%, #0f0f23 75%, #0a0a1a 100%) !important;
         background-size: 400% 400% !important;
@@ -876,7 +876,7 @@ if not st.session_state.auth_ok:
         75% { background-position: 50% 0%; }
     }
     
-    /* ===== EFECTO DE ESTRELLAS/PARTÍCULAS ===== */
+    /* ===== STARS / PARTICLES EFFECT ===== */
     .stars-container {
         position: fixed;
         top: 0;
@@ -982,7 +982,7 @@ if not st.session_state.auth_ok:
         50% { transform: translateY(-10px); }
     }
     
-    /* ===== TÍTULO PRINCIPAL ===== */
+    /* ===== MAIN TITLE ===== */
     .main-title {
         font-family: 'Outfit', sans-serif;
         font-size: 4rem;
@@ -1013,7 +1013,7 @@ if not st.session_state.auth_ok:
         margin-top: 8px;
     }
     
-    /* ===== DESCRIPCIÓN ===== */
+    /* ===== DESCRIPTION ===== */
     .description-card {
         background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(236, 72, 153, 0.05) 100%);
         border: 1px solid rgba(139, 92, 246, 0.2);
@@ -1240,7 +1240,7 @@ if not st.session_state.auth_ok:
         color: #4a5568 !important;
     }
     
-    /* ===== BOTÓN PRINCIPAL ===== */
+    /* ===== PRIMARY BUTTON ===== */
     .stButton > button {
         font-family: 'Outfit', sans-serif !important;
         background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%) !important;
@@ -1294,7 +1294,7 @@ if not st.session_state.auth_ok:
     </style>
     """, unsafe_allow_html=True)
     
-    # ===== ELEMENTOS DECORATIVOS =====
+    # ===== DECORATIVE ELEMENTS =====
     st.markdown("""
     <div class="stars-container">
         <div class="star"></div><div class="star"></div><div class="star"></div>
@@ -1307,12 +1307,12 @@ if not st.session_state.auth_ok:
     <div class="orb orb-3"></div>
     """, unsafe_allow_html=True)
     
-    # ===== LAYOUT PRINCIPAL =====
+    # ===== MAIN LAYOUT =====
     col_info, col_login = st.columns([1.15, 0.85], gap="large")
     
-    # ===== COLUMNA IZQUIERDA - INFORMACIÓN =====
+    # ===== LEFT COLUMN - INFORMATION =====
     with col_info:
-        # Logo y título
+        # Logo and title
         st.markdown("""
         <div class="logo-container">
             <span class="logo-icon">🧠</span>
@@ -1321,7 +1321,7 @@ if not st.session_state.auth_ok:
         <p class="subtitle">AI-Powered Educational Image Monitor</p>
         """, unsafe_allow_html=True)
         
-        # Descripción
+        # Description
         st.markdown("""
         <div class="description-card">
             <p class="description-text">
@@ -1352,11 +1352,11 @@ Generate, evaluate, and optimize visual resources that enhance student learning.
         </div>
         """, unsafe_allow_html=True)
     
-    # ===== COLUMNA DERECHA - LOGIN =====
-    # ===== COLUMNA DERECHA - LOGIN =====
+    # ===== RIGHT COLUMN - LOGIN =====
+    # ===== RIGHT COLUMN - LOGIN =====
     with col_login:
-        # Logo del proyecto        
-        # Logo dentro del card de login
+        # Project logo        
+        # Logo inside the login card
         logo_path = Path("assets/logo_genedviz.png")
         if logo_path.exists():
             logo_b64 = base64.b64encode(logo_path.read_bytes()).decode()
@@ -1381,7 +1381,7 @@ Generate, evaluate, and optimize visual resources that enhance student learning.
         # Tabs
         tab_doc, tab_est = st.tabs(["🎓 Instructor", "📚 Student"])
         
-        # ===== TAB DOCENTE =====
+        # ===== INSTRUCTOR TAB =====
         with tab_doc:
             st.markdown("""
             <div class="role-info docente">
@@ -1415,7 +1415,7 @@ Generate, evaluate, and optimize visual resources that enhance student learning.
                     time.sleep(0.5)
                     st.rerun()
         
-        # ===== TAB ESTUDIANTE =====
+        # ===== STUDENT TAB =====
         with tab_est:
             st.markdown("""
             <div class="role-info estudiante">
@@ -1493,13 +1493,13 @@ Generate, evaluate, and optimize visual resources that enhance student learning.
     
     st.stop()
 
-# ========== ESTILOS GLOBALES PARA TODA LA APP ==========
+# ========== GLOBAL STYLES FOR THE ENTIRE APP ==========
 st.markdown("""
 <style>
 /* ===== IMPORTAR FUENTE ===== */
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
 
-/* ===== FONDO GENERAL ===== */
+/* ===== GENERAL BACKGROUND ===== */
 .stApp {
     background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #0f0f23 100%) !important;
     font-family: 'Outfit', sans-serif !important;
@@ -1515,7 +1515,7 @@ st.markdown("""
     color: #e2e8f0 !important;
 }
 
-/* ===== TÍTULOS ===== */
+/* ===== HEADINGS ===== */
 h1, h2, h3 {
     font-family: 'Outfit', sans-serif !important;
     color: #f8fafc !important;
@@ -1529,7 +1529,7 @@ h1 {
     font-weight: 800 !important;
 }
 
-/* ===== TEXTO GENERAL ===== */
+/* ===== GENERAL TEXT ===== */
 p, span, label, .stMarkdown {
     color: #cbd5e1 !important;
 }
@@ -1558,7 +1558,7 @@ p, span, label, .stMarkdown {
     border-radius: 12px !important;
 }
 
-/* ===== BOTONES ===== */
+/* ===== BUTTONS ===== */
 .stButton > button {
     background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%) !important;
     color: white !important;
@@ -1616,7 +1616,7 @@ p, span, label, .stMarkdown {
     overflow: hidden !important;
 }
 
-/* ===== MÉTRICAS ===== */
+/* ===== METRICS ===== */
 [data-testid="stMetricValue"] {
     color: #a78bfa !important;
     font-family: 'Outfit', sans-serif !important;
@@ -1728,7 +1728,7 @@ hr {
     border-left: 3px solid #8b5cf6 !important;
 }
 
-/* ===== HEADER DE SECCIONES ===== */
+/* ===== SECTION HEADERS ===== */
 .section-header {
     background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(236, 72, 153, 0.05) 100%);
     border: 1px solid rgba(139, 92, 246, 0.2);
@@ -1757,12 +1757,12 @@ is_docente = (st.session_state.auth_role == "Docente")
 user_name = st.session_state.auth_name
 
 DOCENTE_SECTIONS = [
-    # FASE 1: Preparación y Generación
+    # PHASE 1: Setup and Generation
     "AI Image Generator",
-    # FASE 2: Evaluación
+    # PHASE 2: Assessment
     "AI Image Assessment (Image + Prompt)",
     "Assess (4×4 Rubric)",
-    # FASE 3: Visualización
+    # PHASE 3: Visualization
     "Gallery",
     "Summary and Reports"
 ]
@@ -1778,9 +1778,9 @@ role_display = "Instructor" if st.session_state.auth_role == "Docente" else "Stu
 st.sidebar.caption(f"{user_name} · {role_display}")
 secciones = DOCENTE_SECTIONS if is_docente else ESTUDIANTE_SECTIONS
 
-# ========== PERSISTENCIA DE SECCIÓN EN URL ==========
+# ========== SECTION PERSISTENCE IN URL ==========
 def _get_seccion_from_url():
-    """Obtiene la sección guardada en la URL."""
+    """Gets the section saved in the URL."""
     try:
         q = dict(st.query_params)
         sec = q.get("seccion", "")
@@ -1793,10 +1793,10 @@ def _get_seccion_from_url():
         return None
 
 def _set_seccion_url(seccion_name: str):
-    """Guarda la sección en la URL."""
+    """Saves the section in the URL."""
     try:
         from urllib.parse import quote
-        # Mantener otros parámetros (como sid)
+        # Preserve other parameters (such as sid)
         current = dict(st.query_params)
         current["seccion"] = quote(seccion_name)
         st.query_params.clear()
@@ -1805,16 +1805,16 @@ def _set_seccion_url(seccion_name: str):
     except:
         pass
 
-# Obtener sección de la URL o usar la primera por defecto
+# Get the section from the URL or use the first one by default
 seccion_guardada = _get_seccion_from_url()
 
-# Determinar el índice inicial
+# Determine the initial index
 if seccion_guardada and seccion_guardada in secciones:
     indice_inicial = secciones.index(seccion_guardada)
 else:
     indice_inicial = 0
 
-# Radio button con el índice correcto
+# Radio button with the correct index
 seccion = st.sidebar.radio(
     "Sections", 
     secciones, 
@@ -1822,7 +1822,7 @@ seccion = st.sidebar.radio(
     key="nav_seccion"
 )
 
-# Guardar la sección actual en la URL (solo si cambió)
+# Save the current section in the URL (only if it has changed)
 if "ultima_seccion" not in st.session_state:
     st.session_state.ultima_seccion = seccion
 
@@ -1830,7 +1830,7 @@ if seccion != st.session_state.ultima_seccion:
     st.session_state.ultima_seccion = seccion
     _set_seccion_url(seccion)
 
-# También guardar en URL si es la primera vez
+# Also save the section in the URL on first load
 if not seccion_guardada:
     _set_seccion_url(seccion)
 
@@ -1840,24 +1840,24 @@ if st.sidebar.button("Sign Out"):
     (st.rerun if hasattr(st,"rerun") else st.experimental_rerun)()
 
 
-# Rutas UNIFICADAS con Path (no volver a redefinir IMG_DIR como str)
+# UNIFIED paths using Path (do not redefine IMG_DIR as a string)
 DATA_DIR = BASE                      # Path("data")
 IMG_DIR  = IMG_DIR                   # ya es BASE / "imagenes"
 CSV_PATH = DATA_DIR / "evaluaciones.csv"
 META_PATH = DATA_DIR / "catalogo.csv"
 PERCEP_PATH = DATA_DIR / "percepcion.csv"
 
-# Asegura directorios
+# Ensure directories exist
 DATA_DIR.mkdir(exist_ok=True, parents=True)
 IMG_DIR.mkdir(exist_ok=True, parents=True)
 
-# --- LOG DE EVENTOS (events.csv) ---
+# --- EVENT LOG (events.csv) ---
 EVENTS = DATA_DIR / "events.csv"
 if not EVENTS.exists():
     EVENTS.write_text("ts,user,role,action,ref_id,extra_json\n", encoding="utf-8")
 
 def log_event(action, ref_id: str = "", extra: dict | None = None):
-    # convierte extra a JSON seguro (por si hay Paths o tipos numpy)
+    # Convert extra to safe JSON (for Path objects or NumPy types)
     def _jsonable(v):
         import numpy as np
         from pathlib import Path
@@ -1880,11 +1880,11 @@ def log_event(action, ref_id: str = "", extra: dict | None = None):
         f.write(row)
 
 
-# Directorio para retroalimentación colaborativa
+# Directory for collaborative feedback
 FEED_DIR = Path("data") / "feedback"
 FEED_DIR.mkdir(parents=True, exist_ok=True)
 
-# Directorio para quizzes (futuro)
+# Directory for quizzes (future use)
 QUIZ_DIR = Path("data") / "quizzes"
 QUIZ_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -1898,7 +1898,7 @@ def jsave(p: Path, obj):
     with open(p, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
 
-# === QUIZ: estado por usuario (autodirigido) ===
+# === QUIZ: per-user state (self-directed) ===
 def _user_state_path(qdir: Path) -> Path:
     return qdir / "user_state.json"
 
@@ -1967,7 +1967,7 @@ def _recompute_user_score(qdir: Path, quiz_id: str, user: str) -> int:
     roster_df.to_csv(roster_path, index=False)
     return score
 
-# ==== HELPERS PARA QUIZZES (para análisis pre/post) ====
+# ==== QUIZ HELPERS (for pre/post analysis) ====
 
 def list_quizzes():
     """
@@ -2004,49 +2004,49 @@ def load_roster_for_quiz(qinfo: dict) -> pd.DataFrame:
         df["score"] = pd.to_numeric(df["score"], errors="coerce").fillna(0).astype(int)
         return df[["user","score"]]
     else:
-        # si no hay roster, devolvemos vacío
+        # If there is no roster, return an empty result
         return pd.DataFrame(columns=["user","score"])
 
 
 # -------------------------------------------------------
-# Utilidades
+# Utilities
 # -------------------------------------------------------
 CRITERIA = [
-    ("fidelidad", "¿Representa correctamente el concepto (estructuras, relaciones, pasos)?"),
+    ("fidelidad", "Does it accurately represent the concept (structures, relationships, steps)?"),
     ("claridad", "Is the image easy to read and understand (legibility, labeling, visual focus)?"),
     ("pertinencia", "Is it aligned with the learning objective or competency for the course topic?"),
     ("equidad", "Does it meet accessibility and cultural/aesthetic neutrality criteria?")
 ]
 
-# Descriptores de nivel 1–4 por criterio (para mostrar al evaluador)
+# Level 1–4 descriptors for each criterion (displayed to the evaluator)
 LEVEL_DESC = {
     "fidelidad": {
-        1: "Errores graves de concepto (estructura mal representada o paso incorrecto).",
-        2: "Errores/modificaciones moderadas; requiere muchas aclaraciones del docente.",
-        3: "Correcta en lo esencial, con detalles mejorables.",
+        1: "Major conceptual errors (incorrectly represented structure or step).",
+        2: "Moderate errors or alterations; requires substantial instructor clarification.",
+        3: "Accurate overall, with some details that could be improved.",
         4: "Accurate representation that is consistent with the concept."
     },
     "claridad": {
         1: "Very confusing or cluttered; difficult to read.",
-        2: "Elementos legibles pero con desorden o ruido visual.",
-        3: "Generalmente clara, con algunos elementos mejorables.",
+        2: "Readable elements, but with clutter or visual noise.",
+        3: "Generally clear, with some elements that could be improved.",
         4: "Very clear, with an evident visual hierarchy and a well-defined focus."
     },
     "pertinencia": {
-        1: "No se ajusta al objetivo del tema o induce a malentendidos.",
+        1: "Does not align with the topic objective or may cause misunderstandings.",
         2: "Partially aligned; includes irrelevant information.",
         3: "Relevant to the objective, with non-critical additional details.",
-        4: "Directamente alineada al objetivo y al resultado de aprendizaje."
+        4: "Directly aligned with the objective and learning outcome."
     },
     "equidad": {
-        1: "Contiene sesgos evidentes o problemas serios de accesibilidad.",
-        2: "Muestra posibles sesgos o baja accesibilidad (contrastes, texto, etc.).",
-        3: "En general neutra y relativamente accesible, con mejoras posibles.",
-        4: "Respetuosa, diversa y con buena accesibilidad visual."
+        1: "Contains obvious bias or serious accessibility issues.",
+        2: "Shows potential bias or poor accessibility (contrast, text, etc.).",
+        3: "Generally neutral and reasonably accessible, with room for improvement.",
+        4: "Respectful, inclusive, and visually accessible."
     }
 }
 
-# Opciones para la decisión global de uso
+# Options for the overall usage decision
 DECISION_USO = {
     "usar_sin_cambios": "Yes, I would use it in class as is.",
     "usar_con_ajustes": "I would use it with revisions or additional explanations.",
@@ -2054,26 +2054,26 @@ DECISION_USO = {
 }
 
 SEVERIDAD_GLOBAL = {
-    "ninguno": "Sin problemas relevantes.",
-    "menores": "Problemas menores, poco visibles.",
-    "moderados": "Problemas moderados, visibles pero manejables.",
+    "ninguno": "No significant issues.",
+    "menores": "Minor, barely noticeable issues.",
+    "moderados": "Moderate, visible but manageable issues.",
     "graves": "Severe issues that affect its pedagogical use."
 }
 
 def cronbach_alpha(items_df: pd.DataFrame) -> float:
     """
-    Calcula alfa de Cronbach a partir de un DataFrame de ítems Likert
-    (filas = personas, columnas = ítems numéricos).
+    Calculates Cronbach’s alpha from a DataFrame of Likert items
+    (rows = people, columns = numeric items).
     """
     if items_df is None or items_df.empty:
         return np.nan
 
-    # Eliminar filas totalmente vacías
+    # Remove completely empty rows
     items = items_df.dropna(how="all")
     if items.empty or items.shape[1] < 2:
         return np.nan
 
-    k = items.shape[1]  # número de ítems
+    k = items.shape[1]  # number of items
     var_items = items.var(axis=0, ddof=1)
     var_total = items.sum(axis=1).var(ddof=1)
 
@@ -2099,7 +2099,7 @@ def save_csv(df, path):
 
 
 # -------------------------------------------------------
-# Datos
+# Data
 # -------------------------------------------------------
 evaluaciones_cols = [
     "image_id","tema","concepto","rater","criterio","puntaje","comentario",
@@ -2140,7 +2140,7 @@ if seccion == "Upload and Catalog":
     autor = st.text_input("Author/Team", "")
     version = st.text_input("Version", "v1")
 
-    # --- Save to Catalog (todo dentro del botón) ---
+    # --- Save to Catalog (everything is handled inside the button) ---
     if st.button(
         "Save to Catalog",
         type="primary",
@@ -2158,16 +2158,16 @@ if seccion == "Upload and Catalog":
         filename = f"IMG-{hoy_s}-{tema_s}-{herr_s}-{uid8}.png"
         ruta = IMG_DIR / filename  # Path
 
-        # 3) Guardar binario
+        # 3) Save binario
         with open(ruta, "wb") as f:
             f.write(img_bytes)
 
-        # 4) Métricas objetivas
+        # 4) Objective metrics
         img = Image.open(io.BytesIO(img_bytes))
         ratio = wcag_like_contrast_ratio(img)
         edens = edge_density(img)
 
-        # 5) Metadatos
+        # 5) Metadata
         row = {
             "image_id": image_id,
             "tema": tema,
@@ -2189,8 +2189,8 @@ if seccion == "Upload and Catalog":
         save_csv(df_meta, META_PATH)
 
         st.success(
-            f"Guardado {image_id} ({filename}). "
-            f"Contrast≈{row['wcag_ratio']} | Edge dens={row['edge_density']}."
+            f"Saved {image_id} ({filename}). "
+            f"Contrast ≈{row['wcag_ratio']} | Edge density={row['edge_density']}."
         )
         log_event("catalog.save", ref_id=image_id, extra=row)
 
@@ -2200,7 +2200,7 @@ if seccion == "Upload and Catalog":
 
 
 # -------------------------------------------------------
-# 🎨 GENERADOR DE IMÁGENES IA (GPT-IMAGE 2.6 + GPT-IMAGE 2.5)
+# 🎨 AI IMAGE GENERATOR (GPT-IMAGE 2.6 + GPT-IMAGE 2.5)
 # -------------------------------------------------------
 elif seccion == "AI Image Generator":
     st.header("🎨 AI Image Generator")
@@ -2226,7 +2226,7 @@ elif seccion == "AI Image Generator":
         """)
         st.stop()
 
-    # Importar servicio de generación
+    # Import the image generation service
     try:
         from services.image_generator import (
             generar_imagen,
@@ -2271,7 +2271,7 @@ elif seccion == "AI Image Generator":
             "⚖️ Comparison Mode\n(generate with both models)",
             value=False,
             key="modo_comparativo",
-            help="Útil para la sección 4.5 del paper: Comparative Evaluation between GPT-Image 2.6 and 2.5"
+            help="Useful for Section 4.5 of the paper: Comparative Evaluation between GPT-Image 2.6 and 2.5"
         )
 
     if modo_comparativo:
@@ -2302,7 +2302,7 @@ elif seccion == "AI Image Generator":
 
     st.markdown("---")
 
-    # ========== LAYOUT PRINCIPAL ==========
+    # ========== MAIN LAYOUT ==========
     col_config, col_preview = st.columns([1.2, 1])
 
     with col_config:
@@ -2332,7 +2332,7 @@ elif seccion == "AI Image Generator":
             if tema_plantilla and tema_plantilla != "(Select)":
                 conceptos_disponibles = listar_conceptos_por_tema(tema_plantilla)
                 concepto_plantilla = st.selectbox(
-                    "📌 Selecciona el concepto",
+                    "📌 Select a concept",
                     options=["(Select)"] + conceptos_disponibles,
                     format_func=lambda x: x.replace("_", " ").title() if x != "(Select)" else x,
                     key="gen_concepto_plantilla"
@@ -2370,7 +2370,7 @@ elif seccion == "AI Image Generator":
                 st.markdown("**✅ Enhanced Prompt:**")
                 prompt_mejorado_edit = st.text_area("You can edit it before generating", value=st.session_state.prompt_mejorado, height=120, key="gen_prompt_mejorado_edit")
 
-        # ========== DETERMINAR PROMPT FINAL ==========
+        # ========== DETERMINE THE FINAL PROMPT ==========
         prompt_final = ""
         tema_final = ""
         concepto_final = ""
@@ -2392,7 +2392,7 @@ elif seccion == "AI Image Generator":
             tema_final = tema_mejorar
             concepto_final = concepto_mejorar
 
-        # ========== SUGERENCIAS ==========
+        # ========== SUGGESTIONS ==========
         if prompt_final and tema_final and concepto_final:
             with st.expander("💡 Tips for Better Results", expanded=False):
                 st.caption("Prompts optimized for educational text-to-image models:")
@@ -2409,15 +2409,15 @@ elif seccion == "AI Image Generator":
                 else:
                     st.info("There are no specific suggestions for this topic and concept.")
 
-        # ========== BOTÓN DE GENERAR ==========
+        # ========== GENERATE BUTTON ==========
         st.markdown("---")
 
         if modo_comparativo:
-            btn_label = "⚖️ Generar con Ambos Modelos"
-            spinner_msg = "⚖️ Generando con GPT-Image 2.6 y GPT-Image 2.5... (puede tomar 30-60 segundos)"
+            btn_label = "⚖️ Generate with Both Models"
+            spinner_msg = "⚖️ Generating with GPT-Image 2.6 and GPT-Image 2.5... (may take 30–60 seconds)"
         else:
-            btn_label = f"🚀 Generar con {modelo_seleccionado_display}"
-            spinner_msg = f"🎨 {modelo_seleccionado_display} está generando tu imagen... (10-30 segundos)"
+            btn_label = f"🚀 Generate with {modelo_seleccionado_display}"
+            spinner_msg = f"🎨 {modelo_seleccionado_display} is generating your image... (10–30 seconds)"
 
         if st.button(btn_label, type="primary", key="btn_generar"):
             if not prompt_final:
@@ -2465,7 +2465,7 @@ elif seccion == "AI Image Generator":
                             "modelo_display": resultado.get("model_display", modelo_seleccionado_display),
                             "timestamp": datetime.now().isoformat(),
 
-                            # 🔥 ESTADÍSTICAS (AQUÍ ESTÁ LA CLAVE)
+                            # 🔥 STATISTICS (KEY SECTION)
                             "tiempo_generacion": resultado.get("tiempo_generacion", 0),
                             "costo": resultado.get("costo", 0),
                             "total_imagenes": resultado.get("total_imagenes", 0),
@@ -2477,7 +2477,7 @@ elif seccion == "AI Image Generator":
                     else:
                         st.error(f"❌ Error: {resultado.get('error', 'Unknown error')}")
 
-    # ========== COLUMNA DE PREVIEW ==========
+    # ========== PREVIEW COLUMN ==========
     with col_preview:
         st.subheader("👁️ Preview")
 
@@ -2485,7 +2485,7 @@ elif seccion == "AI Image Generator":
             img_data = st.session_state.imagen_generada
             import base64
 
-            # ---- MODO COMPARATIVO ----
+            # ---- COMPARISON MODE ----
             if img_data.get("modo") == "comparativo" and "gpt_image_26" not in img_data:
                 st.info("This comparison belongs to a previous version of the generator. Discard it to start a new comparison with GPT-Image 2.6 and 2.5.")
                 if st.button("🗑️ Discard Previous Comparison", key="btn_descartar_comp_antigua"):
@@ -2621,7 +2621,7 @@ elif seccion == "AI Image Generator":
                         else:
                             st.error(f"❌ Error: {resultado.get('error', 'Unknown error')}")
 
-        # ---- SIN IMAGEN ----
+        # ---- NO IMAGE ----
         else:
             st.markdown("""
             <div style="
@@ -2633,8 +2633,8 @@ elif seccion == "AI Image Generator":
                 <div style="font-size: 4rem; margin-bottom: 20px;">🖼️</div>
                 <h3 style="color: #e2e8f0; margin: 0;">No image generated</h3>
                 <p style="margin-top: 10px;">
-                    Configura un prompt y haz clic en<br>
-                    <strong>"🚀 Generar Imagen"</strong>
+                    Set up a prompt and click<br>
+                    <strong>"🚀 Generate Image"</strong>
                 </p>
             </div>
             """, unsafe_allow_html=True)
@@ -2642,31 +2642,31 @@ elif seccion == "AI Image Generator":
             st.markdown("---")
             st.markdown("### 💡 Tips for Better Results")
             st.markdown("""
-            - **Sé específico:** Describe exactamente qué quieres
-            - **Usa inglés:** Mejores resultados técnicos en ambos modelos
-            - **Menciona estilo:** "educational diagram", "professional"
-            - **Modo comparativo:** Usa ⚖️ para el paper (sección 4.5)
+            - **Be specific:** Describe exactly what you want
+            - **Use English:** Get better technical results from both models
+            - **Mention the style:** "educational diagram", "professional"
+            - **Comparison mode:** Use ⚖️ for the paper (Section 4.5)
             """)
                         
 
 # -------------------------------------------------------
-# EVALUACIÓN IA CON CHAT INTERACTIVO (ACTUALIZADO)
+# AI ASSESSMENT WITH INTERACTIVE CHAT (UPDATED)
 # -------------------------------------------------------
 
 elif seccion == "AI Image Assessment (Image + Prompt)":
     st.header("🤖 AI Assessment with Interactive Chat")
     
-    # Verificar configuración de OpenAI
+    # Check the OpenAI configuration
     try:
         llm_ready = is_llm_ready() if callable(is_llm_ready) else False
     except:
         llm_ready = False
     
-    # Show estado de configuración
+    # Display the configuration status
     if not llm_ready:
         st.warning("⚠️ OpenAI is not configured correctly.")
         st.markdown("""
-        **Para activar la evaluación con IA:**
+        **To enable AI assessment:**
         
         1. Edit `.streamlit/secrets.toml`:
         ```toml
@@ -2682,7 +2682,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
     
     st.success("✅ OpenAI connected successfully")
     
-    # Cargar catálogo
+    # Load the catalog
     if not Path("data/catalogo.csv").exists():
         st.warning("There are no images in the catalog. Generate some images first.")
         st.stop()
@@ -2692,34 +2692,34 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
         st.warning("There are no images in the catalog. Generate some images first.")
         st.stop()
     
-    # ========== COLUMNA IZQUIERDA: Selector de imagen ==========
+    # ========== LEFT COLUMN: Image selector ==========
     col_img, col_chat = st.columns([1, 1.5])
 
     with col_img:
         st.subheader("📷 Select Image")
         
-        # ===== BUSCADOR POR TEMAS =====
-        temas_disponibles = ["(Todos)"] + sorted(catalogo["tema"].dropna().unique().tolist())
+        # ===== TOPIC SEARCH =====
+        temas_disponibles = ["(All)"] + sorted(catalogo["tema"].dropna().unique().tolist())
         
         col_filtro1, col_filtro2 = st.columns(2)
         with col_filtro1:
             tema_filtro = st.selectbox(
-                "🏷️ Filtrar por tema",
+                "🏷️ Filter by topic",
                 temas_disponibles,
                 key="ia_filtro_tema"
             )
         
         with col_filtro2:
             buscar_texto = st.text_input(
-                "🔍 Buscar",
-                placeholder="concepto, ID...",
+                "🔍 Search",
+                placeholder="concept, ID...",
                 key="ia_buscar_texto"
             )
         
-        # Aplicar filtros
+        # Apply filters
         catalogo_filtrado = catalogo.copy()
         
-        if tema_filtro != "(Todos)":
+        if tema_filtro != "(All)":
             catalogo_filtrado = catalogo_filtrado[catalogo_filtrado["tema"] == tema_filtro]
         
         if buscar_texto.strip():
@@ -2737,20 +2737,20 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
             st.warning("No images match the selected filters.")
             st.stop()
         
-        # Selector de imagen
+        # Image selector
         image_ids = catalogo_filtrado["image_id"].tolist()
         
-        # Detectar cambio de imagen para resetear chat
+        # Detect image changes to reset the chat
         if "ia_current_image" not in st.session_state:
             st.session_state.ia_current_image = image_ids[0] if image_ids else None
         
-        # Si la imagen actual ya no está en el filtro, resetear
+        # If the current image is no longer in the filter, reset the selection
         if st.session_state.ia_current_image not in image_ids:
             st.session_state.ia_current_image = image_ids[0] if image_ids else None
             st.session_state.ia_chat_history = []
             st.session_state.ia_analysis_done = False
         
-        # Crear opciones con más contexto
+        # Create options with more context
         opciones_imagen = {
             img_id: f"{img_id} | {catalogo_filtrado[catalogo_filtrado['image_id']==img_id]['concepto'].values[0]}"
             for img_id in image_ids
@@ -2764,18 +2764,18 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
             key="ia_image_selector"
         )
         
-        # Si cambió la imagen, resetear el chat
+        # If the image changes, reset the chat
         if selected_id != st.session_state.ia_current_image:
             st.session_state.ia_current_image = selected_id
             st.session_state.ia_chat_history = []
             st.session_state.ia_analysis_done = False
             rerun()
         
-        # Obtener datos de la imagen seleccionada
+        # Get data for the selected image
         catalogo_fresh = pd.read_csv(Path("data/catalogo.csv"), encoding="utf-8")
         row = catalogo_fresh[catalogo_fresh["image_id"] == selected_id].iloc[0]
         
-        # Show imagen
+        # Display image
         ruta = _safe_path(row.get("ruta", ""))
         if ruta and Path(ruta).exists():
             st.image(ruta, caption=f"{row['tema']} / {row['concepto']}")
@@ -2783,13 +2783,13 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
             st.error("❌ Image file not found on disk")
             st.stop()
         
-        # Información de la imagen
+        # Image information
         st.markdown("---")
         st.markdown("**📋 Information:**")
         st.write(f"**Topic:** {row['tema']}")
         st.write(f"**Concept:** {row['concepto']}")
         
-        # 🆕 MOSTRAR HERRAMIENTA CON BADGE PARA GPT-IMAGE
+        # 🆕 DISPLAY TOOL WITH GPT-IMAGE BADGE
         herramienta = row.get('herramienta', 'N/A')
         if 'gpt-image' in str(herramienta).lower():
             st.markdown("""
@@ -2823,7 +2823,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                 label_visibility="collapsed"
             )
         
-        # Métricas técnicas
+        # Technical metrics
         with st.expander("📊 Technical Metrics"):
             col_m1, col_m2 = st.columns(2)
             with col_m1:
@@ -2831,18 +2831,18 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
             with col_m2:
                 st.metric("Edge Density", f"{row.get('edge_density', 'N/A')}")
     
-    # ========== COLUMNA DERECHA: Chat interactivo ==========
+    # ========== RIGHT COLUMN: Interactive chat ==========
     with col_chat:
         st.subheader("💬 AI Chat")
         
-        # Inicializar historial de chat si no existe
+        # Initialize chat history if it does not exist
         if "ia_chat_history" not in st.session_state:
             st.session_state.ia_chat_history = []
         
         if "ia_analysis_done" not in st.session_state:
             st.session_state.ia_analysis_done = False
         
-        # Botón para iniciar análisis
+        # Button to start the analysis
         if not st.session_state.ia_analysis_done:
             st.info("👆 Click the button to let AI analyze this image.")
             
@@ -2851,7 +2851,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                     try:
                         from services.openai_eval import generar_analisis_inicial
                         
-                        # Generar análisis inicial
+                        # Generate the initial analysis
                         analisis = generar_analisis_inicial(
                             tema=row['tema'],
                             concepto=row['concepto'],
@@ -2859,7 +2859,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                             imagen_path=ruta
                         )
                         
-                        # Guardar en historial
+                        # Save en historial
                         st.session_state.ia_chat_history.append({
                             "role": "assistant",
                             "content": analisis
@@ -2876,7 +2876,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                     except Exception as e:
                         error_str = str(e)
                         
-                        # Show solo mensaje amigable
+                        # Display only a friendly message
                         if "insufficient_quota" in error_str or "exceeded your current quota" in error_str:
                             st.error("⚠️ OpenAI credits have been exhausted.")
                             st.info("💡 Add credits to your account at: https://platform.openai.com/billing")
@@ -2902,9 +2902,9 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
             
             st.markdown("---")
             
-            # Input para nueva pregunta
+            # Input for a new question
             pregunta = st.chat_input(
-                "Escribe tu pregunta sobre la imagen...",
+                "Type your question about the image...",
                 key="ia_chat_input"
             )
             
@@ -2914,7 +2914,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                     "content": pregunta
                 })
                 
-                with st.spinner("🤖 Pensando..."):
+                with st.spinner("🤖 Thinking..."):
                     try:
                         from services.openai_eval import chat_evaluacion_ia
                         
@@ -2949,7 +2949,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                         else:
                             st.error(f"❌ Error: {error_str[:150]}")
             
-            # Sugerencias de preguntas
+            # Suggested questions
             st.markdown("---")
             st.markdown("**💡 Suggested Questions:**")
             
@@ -2973,7 +2973,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                     st.session_state.ia_pregunta_sugerida = "Give me a score from 1 to 5 for coherence, fidelity, and clarity, explaining each one."
                     rerun()
             
-            # Procesar pregunta sugerida
+            # Process the suggested question
             if "ia_pregunta_sugerida" in st.session_state and st.session_state.ia_pregunta_sugerida:
                 pregunta_sug = st.session_state.ia_pregunta_sugerida
                 st.session_state.ia_pregunta_sugerida = ""
@@ -2983,7 +2983,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                     "content": pregunta_sug
                 })
                 
-                with st.spinner("🤖 Pensando..."):
+                with st.spinner("🤖 Thinking..."):
                     try:
                         from services.openai_eval import chat_evaluacion_ia
                         
@@ -3014,7 +3014,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                         else:
                             st.error(f"❌ Error: {error_str[:150]}")
             
-            # Botones de acción
+            # Action buttons
             st.markdown("---")
             col_btn1, col_btn2, col_btn3 = st.columns(3)
             
@@ -3027,7 +3027,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
             with col_btn2:
                 if st.button("💾 Save Assessment"):
                     try:
-                        # Crear conversación completa
+                        # Create the full conversation
                         conversacion_completa = ""
                         for msg in st.session_state.ia_chat_history:
                             if msg["role"] == "assistant":
@@ -3056,7 +3056,7 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                                 if nums:
                                     claridad = float(nums[0])
                         
-                        # Guardar en CSV
+                        # Save en CSV
                         ia_eval_dir = Path("data/ia_evaluations")
                         ia_eval_dir.mkdir(parents=True, exist_ok=True)
                         ia_eval_path = ia_eval_dir / "ia_eval.csv"
@@ -3066,11 +3066,11 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
                             "tema": row['tema'],
                             "concepto": row['concepto'],
                             "prompt": row.get('prompt', ''),
-                            "herramienta": row.get('herramienta', 'N/A'),  # 🆕 Incluir herramienta
+                            "herramienta": row.get('herramienta', 'N/A'),  # 🆕 Include the tool
                             "coherencia": coherencia,
                             "fidelidad": fidelidad,
                             "claridad": claridad,
-                            "errores": "Ver conversación completa",
+                            "errores": "View full conversation",
                             "recomendaciones": conversacion_completa,
                             "fecha": datetime.now().strftime("%Y-%m-%d %H:%M")
                         }
@@ -3099,14 +3099,14 @@ elif seccion == "AI Image Assessment (Image + Prompt)":
             with col_btn3:
                 if st.button("📥 Export Chat"):
                     try:
-                        export_text = f"""# Evaluación IA - {selected_id}
+                        export_text = f"""# AI Assessment - {selected_id}
 Date: {datetime.now().strftime('%Y-%m-%d %H:%M')}
-Tema: {row['tema']}
-Concepto: {row['concepto']}
+Topic: {row['tema']}
+Concept: {row['concepto']}
 Tool: {row.get('herramienta', 'N/A')}
 Prompt: {row.get('prompt', 'N/A')}
 
-## Conversación:
+## Conversation:
 """
                         for msg in st.session_state.ia_chat_history:
                             role = "🤖 IA" if msg["role"] == "assistant" else "👤 Usuario"
@@ -3122,15 +3122,15 @@ Prompt: {row.get('prompt', 'N/A')}
                         st.error(f"❌ Error exporting: {str(e)}")
 
 # -------------------------------------------------------
-# Galería MEJORADA con vista detallada modal
-# Reemplaza la sección "elif seccion == 'Galería':" en tu app.py
+# ENHANCED Gallery with modal detail view
+# Replace the section "elif seccion == 'Gallery':" in your app.py
 # -------------------------------------------------------
 
 elif seccion == "Gallery":
-    # ========== CSS PARA GALERÍA MEJORADA ==========
+    # ========== CSS FOR ENHANCED GALLERY ==========
     st.markdown("""
     <style>
-    /* ===== GALERÍA GRID ===== */
+    /* ===== GALLERY GRID ===== */
     .gallery-container {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -3138,7 +3138,7 @@ elif seccion == "Gallery":
         padding: 10px 0;
     }
     
-    /* ===== TARJETA DE IMAGEN ===== */
+    /* ===== IMAGE CARD ===== */
     .image-card {
         background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
         border-radius: 16px;
@@ -3155,7 +3155,7 @@ elif seccion == "Gallery":
         border-color: rgba(59, 130, 246, 0.5);
     }
                 
-    /* 🆕 AÑADIR ESTILOS PARA BADGE GPT-IMAGE */
+    /* 🆕 ADD STYLES FOR THE GPT-IMAGE BADGE */
     .badge-gpt-image {
         background: linear-gradient(135deg, #10b981 0%, #059669 100%);
         color: white;
@@ -3228,7 +3228,7 @@ elif seccion == "Gallery":
         color: #86efac;
     }
     
-    /* Statuss de la imagen */
+    /* Image status */
     .status-badge {
         display: inline-flex;
         align-items: center;
@@ -3480,7 +3480,7 @@ elif seccion == "Gallery":
         animation: fadeInUp 0.5s ease-out forwards;
     }
     
-    /* Paginación mejorada */
+    /* Improved pagination */
     .pagination-container {
         display: flex;
         justify-content: center;
@@ -3501,7 +3501,7 @@ elif seccion == "Gallery":
         color: #f1f5f9;
     }
     
-    /* Filtros */
+    /* Filters */
     .filters-container {
         background: linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.8) 100%);
         border-radius: 16px;
@@ -3550,11 +3550,11 @@ elif seccion == "Gallery":
         </div>
         """, unsafe_allow_html=True)
     else:
-        # ========== ESTADO PARA VISTA DETALLE ==========
+        # ========== DETAIL VIEW STATE ==========
         if "gallery_view_image" not in st.session_state:
             st.session_state.gallery_view_image = None
         
-        # ========== VISTA DETALLE DE IMAGEN ==========
+        # ========== IMAGE DETAIL VIEW ==========
         if st.session_state.gallery_view_image is not None:
             img_id = st.session_state.gallery_view_image
             img_data = df_meta[df_meta["image_id"] == img_id]
@@ -3566,25 +3566,25 @@ elif seccion == "Gallery":
             else:
                 row = img_data.iloc[0]
                 
-                # Botón volver
+                # Back button
                 if st.button("← Back to Gallery", key="btn_back_gallery"):
                     st.session_state.gallery_view_image = None
                     rerun()
                 
                 st.markdown("<br>", unsafe_allow_html=True)
                 
-                # Layout principal: Imagen + Info
+                # Layout principal: Image + Info
                 col_img, col_info = st.columns([1.2, 1])
                 
                 with col_img:
-                    # Contenedor de imagen
+                    # Image container
                     ruta = _safe_path(row.get("ruta", ""))
                     if ruta and Path(ruta).exists():
                         st.image(ruta)
                     else:
                         st.error("❌ Image file not found")
                     
-                    # 🆕 BADGE GPT-IMAGE debajo de la imagen
+                    # 🆕 GPT-IMAGE BADGE below the image
                     herramienta = row.get('herramienta', '')
                     if 'gpt-image' in str(herramienta).lower():
                         st.markdown("""
@@ -3595,13 +3595,13 @@ elif seccion == "Gallery":
                         </div>
                         """, unsafe_allow_html=True)
                     
-                    # Métricas debajo de la imagen
+                    # Metrics below the image
                     st.markdown("### 📊 Technical Metrics")
                     metric_cols = st.columns(3)
                     
                     with metric_cols[0]:
                         wcag = row.get('wcag_ratio', None)
-                        # 🔒 Protección robusta contra NaN
+                        # 🔒 Robust protection against NaN
                         if wcag is not None and not pd.isna(wcag):
                             try:
                                 wcag_val = float(wcag)
@@ -3614,7 +3614,7 @@ elif seccion == "Gallery":
                     
                     with metric_cols[1]:
                         edge = row.get('edge_density', None)
-                        # 🔒 Protección robusta contra NaN
+                        # 🔒 Robust protection against NaN
                         if edge is not None and not pd.isna(edge):
                             try:
                                 edge_val = float(edge)
@@ -3637,11 +3637,11 @@ elif seccion == "Gallery":
                             'descartar': '❌'
                         }.get(estado, '❓')
                         
-                        status_display = {"pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(estado, estado.capitalize())
+                        status_display = {"pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(estado, {"pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(estado, estado.capitalize()))
                         st.metric(f"{emoji_estado} Status", status_display)
                 
                 with col_info:
-                    # Header con ID y estado
+                    # Header with ID and status
                     estado = row.get('estado', 'pendiente')
                     estado_colors = {
                         'pendiente': '#fbbf24',
@@ -3675,7 +3675,7 @@ elif seccion == "Gallery":
                     </div>
                     """, unsafe_allow_html=True)
                     
-                    # 🆕 Información en grid CON HIGHLIGHT PARA GPT-IMAGE
+                    # 🆕 Information grid WITH GPT-IMAGE HIGHLIGHTING
                     st.markdown("### 📋 Information")
                     
                     info_col1, info_col2 = st.columns(2)
@@ -3745,7 +3745,7 @@ elif seccion == "Gallery":
                         </div>
                         """, unsafe_allow_html=True)
                 
-                # ========== EVALUACIÓN IA (tu código actual) ==========
+                # ========== AI ASSESSMENT (existing code) ==========
                 st.markdown("---")
                 st.markdown("### 🤖 AI Assessment")
                 
@@ -3768,38 +3768,38 @@ elif seccion == "Gallery":
                                     <span style="color: #a78bfa; font-weight: 600; font-size: 1.1rem;">Image Assessed by AI</span>
                                 </div>
                                 <div style="color: #64748b; font-size: 0.85rem;">
-                                    📅 Evaluada el: {eval_row.get('fecha', 'N/A')}
+                                    📅 Assessed on: {eval_row.get('fecha', 'N/A')}
                                 </div>
                             </div>
                             """, unsafe_allow_html=True)
                             
-                            # Puntuaciones IA
-                            # --- PUNTUACIONES IA ---
+                            # AI scores
+                            # --- AI SCORES ---
                             coherencia = eval_row.get('coherencia', 0)
                             fidelidad = eval_row.get('fidelidad', 0)
                             claridad = eval_row.get('claridad', 0)
 
-                            # Show métricas en HTML (sin columnas anidadas)
+                            # Display metrics in HTML (without nested columns)
                             st.markdown(f"""
                             <div style="display: flex; gap: 20px; margin: 16px 0;">
                                 <div style="background: rgba(139, 92, 246, 0.1); border-radius: 12px; padding: 16px; flex: 1; text-align: center;">
-                                    <div style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 4px;">Coherencia</div>
+                                    <div style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 4px;">Coherence</div>
                                     <div style="color: #a78bfa; font-size: 1.8rem; font-weight: bold;">{coherencia}/5</div>
                                 </div>
                                 <div style="background: rgba(139, 92, 246, 0.1); border-radius: 12px; padding: 16px; flex: 1; text-align: center;">
-                                    <div style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 4px;">Fidelidad</div>
+                                    <div style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 4px;">Fidelity</div>
                                     <div style="color: #a78bfa; font-size: 1.8rem; font-weight: bold;">{fidelidad}/5</div>
                                 </div>
                                 <div style="background: rgba(139, 92, 246, 0.1); border-radius: 12px; padding: 16px; flex: 1; text-align: center;">
-                                    <div style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 4px;">Claridad</div>
+                                    <div style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 4px;">Clarity</div>
                                     <div style="color: #a78bfa; font-size: 1.8rem; font-weight: bold;">{claridad}/5</div>
                                 </div>
                             </div>
                             """, unsafe_allow_html=True)
                             
-                            # Errores detectados
+                            # Detected errors
                             errores = eval_row.get('errores', '')
-                            if errores and str(errores).strip() and str(errores).lower() not in ['nan', 'ver conversación completa']:
+                            if errores and str(errores).strip() and str(errores).lower() not in ['nan', 'view full conversation']:
                                 with st.expander("⚠️ Detected Errors", expanded=False):
                                     st.markdown(f"""
                                     <div style="background: rgba(239, 68, 68, 0.1); border-radius: 10px; padding: 14px;
@@ -3808,7 +3808,7 @@ elif seccion == "Gallery":
                                     </div>
                                     """, unsafe_allow_html=True)
                             
-                            # Recomendaciones
+                            # Recommendations
                             recomendaciones = eval_row.get('recomendaciones', '')
                             if recomendaciones and str(recomendaciones).strip() and str(recomendaciones).lower() != 'nan':
                                 with st.expander("💡 View Full AI Conversation", expanded=False):
@@ -3839,11 +3839,11 @@ elif seccion == "Gallery":
                     <div style="background: rgba(100, 116, 139, 0.1); border-radius: 12px; padding: 20px;
                                 border: 1px dashed rgba(100, 116, 139, 0.3); text-align: center;">
                         <div style="font-size: 2rem; margin-bottom: 10px;">📋</div>
-                        <div style="color: #94a3b8; font-weight: 500;">No hay evaluaciones registradas</div>
+                        <div style="color: #94a3b8; font-weight: 500;">There are no assessments recorded</div>
                     </div>
                     """, unsafe_allow_html=True)
                 
-                # Acciones (solo docente) - TU CÓDIGO ORIGINAL
+                # Actions (instructors only) - ORIGINAL CODE
                 if is_docente:
                     st.markdown("---")
                     st.markdown("### ⚙️ Actions")
@@ -3878,7 +3878,7 @@ elif seccion == "Gallery":
                         if st.button("🗑️ Delete Permanently", key="detail_eliminar", type="secondary"):
                             st.session_state.confirm_delete_image = img_id
                     
-                    # Confirmación de eliminación
+                    # Deletion confirmation
                     if st.session_state.get("confirm_delete_image") == img_id:
                         st.warning("⚠️ Are you sure you want to permanently delete this image?")
                         del_cols = st.columns([1, 1, 3])
@@ -3902,9 +3902,9 @@ elif seccion == "Gallery":
                                 st.session_state.confirm_delete_image = None
                                 rerun()
         
-        # ========== VISTA DE GALERÍA (GRID) - TU CÓDIGO ORIGINAL ==========
+        # ========== GALLERY VIEW (GRID) - ORIGINAL CODE ==========
         else:
-            # Filtros
+            # Filters
             st.markdown("""
             <div style="background: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.6) 100%);
                         border-radius: 16px; padding: 20px; margin-bottom: 24px;
@@ -3920,42 +3920,42 @@ elif seccion == "Gallery":
             with filter_cols[0]:
                 f_tema = st.selectbox(
                     "🏷️ Topic",
-                    ["(todos)"] + sorted(df_meta["tema"].dropna().astype(str).unique().tolist()),
-                    format_func=lambda value: "(all)" if value == "(todos)" else value,
+                    ["(all)"] + sorted(df_meta["tema"].dropna().astype(str).unique().tolist()),
+                    format_func=lambda value: "(all)" if value == "(all)" else value,
                     key="gal_f_tema"
                 )
             
             with filter_cols[1]:
                 f_herr = st.selectbox(
                     "🛠️ Tool",
-                    ["(todas)"] + sorted(df_meta["herramienta"].dropna().astype(str).unique().tolist()),
-                    format_func=lambda value: "(all)" if value == "(todas)" else value,
+                    ["(all)"] + sorted(df_meta["herramienta"].dropna().astype(str).unique().tolist()),
+                    format_func=lambda value: "(all)" if value == "(all)" else value,
                     key="gal_f_herr"
                 )
             
             with filter_cols[2]:
                 f_estado = st.selectbox(
                     "📊 Status",
-                    ["(todos)", "pendiente", "aceptar", "ajustar", "descartar"],
-                    format_func=lambda value: {"(todos)": "(all)", "pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(value, value),
+                    ["(all)", "pendiente", "aceptar", "ajustar", "descartar"],
+                    format_func=lambda value: {"(all)": "(all)", "pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(value, value),
                     key="gal_f_estado"
                 )
             
             with filter_cols[3]:
                 search_text = st.text_input(
-                    "🔎 Buscar por tema o concepto",
+                    "🔎 Search by topic or concept",
                     placeholder="Type to search...",
                     key="gal_search"
                 )
             
-            # Aplicar filtros
+            # Apply filters
             view = df_meta.copy()
             
-            if f_tema != "(todos)":
+            if f_tema != "(all)":
                 view = view[view["tema"] == f_tema]
-            if f_herr != "(todas)":
+            if f_herr != "(all)":
                 view = view[view["herramienta"] == f_herr]
-            if f_estado != "(todos)":
+            if f_estado != "(all)":
                 view = view[view["estado"] == f_estado]
             if search_text.strip():
                 mask = (
@@ -3972,11 +3972,11 @@ elif seccion == "Gallery":
                 </div>
                 """, unsafe_allow_html=True)
             else:
-                # Ordenar y resetear índice
+                # Sort and reset the index
                 view = view.sort_values(["fecha", "tema", "concepto"], ascending=[False, True, True])
                 view = view.reset_index(drop=True)
                 
-                # Paginación
+                # Pagination
                 PAGE_SIZE = 9
                 total_items = len(view)
                 total_pages = max(1, math.ceil(total_items / PAGE_SIZE))
@@ -3996,12 +3996,12 @@ elif seccion == "Gallery":
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <span style="color: #64748b; font-size: 0.9rem;">
                         Showing <strong style="color: #f1f5f9;">{start+1}-{min(end, total_items)}</strong> of 
-                        <strong style="color: #f1f5f9;">{total_items}</strong> imágenes
+                        <strong style="color: #f1f5f9;">{total_items}</strong> images
                     </span>
                 </div>
                 """, unsafe_allow_html=True)
                 
-                # Grid de imágenes (3 columnas)
+                # Image grid (3 columns)
                 cols_per_row = 3
                 rows = [page_df.iloc[i:i + cols_per_row] for i in range(0, len(page_df), cols_per_row)]
                 
@@ -4009,7 +4009,7 @@ elif seccion == "Gallery":
                     cols = st.columns(cols_per_row)
                     for col, (_, row) in zip(cols, row_df.iterrows()):
                         with col:
-                            # 🆕 Detectar si es GPT-Image para styling especial
+                            # 🆕 Detect whether it is GPT-Image for special styling
                             herramienta = row.get('herramienta', '')
                             is_gpt_image = 'gpt-image' in str(herramienta).lower()
                             
@@ -4023,7 +4023,7 @@ elif seccion == "Gallery":
                                 'descartar': '❌'
                             }.get(estado, '❓')
                             
-                            # Show imagen
+                            # Display image
                             if ruta and Path(ruta).exists():
                                 st.image(ruta)
                             else:
@@ -4034,7 +4034,7 @@ elif seccion == "Gallery":
                                 </div>
                                 """, unsafe_allow_html=True)
                             
-                            # Info debajo de la imagen
+                            # Information below the image
                             st.markdown(f"""
                             <div style="padding: 12px 0;">
                                 <div style="font-weight: 600; color: #f1f5f9; font-size: 1rem; margin-bottom: 4px;">
@@ -4062,12 +4062,12 @@ elif seccion == "Gallery":
                             </div>
                             """, unsafe_allow_html=True)
                             
-                            # Botón para ver detalle
+                            # Button to view details
                             if st.button(f"👁️ View Details", key=f"view_{row.get('image_id')}", use_container_width=True):
                                 st.session_state.gallery_view_image = row.get('image_id')
                                 rerun()
                 
-                # Paginación
+                # Pagination
                 st.markdown("<br>", unsafe_allow_html=True)
                 
                 pag_cols = st.columns([1, 2, 1])
@@ -4080,7 +4080,7 @@ elif seccion == "Gallery":
                 with pag_cols[1]:
                     st.markdown(f"""
                     <div style="text-align: center; padding: 10px; color: #94a3b8;">
-                        Page <strong style="color: #f1f5f9;">{page}</strong> de <strong style="color: #f1f5f9;">{total_pages}</strong>
+                        Page <strong style="color: #f1f5f9;">{page}</strong> of <strong style="color: #f1f5f9;">{total_pages}</strong>
                     </div>
                     """, unsafe_allow_html=True)
                 
@@ -4090,7 +4090,7 @@ elif seccion == "Gallery":
                         rerun()
 
 # -------------------------------------------------------
-# Evaluación (rúbrica 4x4) - ACTUALIZADO
+# Assessment (4×4 rubric) - UPDATED
 # -------------------------------------------------------
 elif seccion == "Assess (4×4 Rubric)":
     st.header("📊 4×4 Rubric Assessment")
@@ -4098,7 +4098,7 @@ elif seccion == "Assess (4×4 Rubric)":
     if df_meta.empty:
         st.info("There are no images in the catalog.")
     else:
-        # ====== Lista de temas SIN duplicados ======
+        # ====== TOPIC LIST WITHOUT DUPLICATES ======
         temas_unicos = sorted(
             df_meta["tema"].dropna().astype(str).unique().tolist()
         )
@@ -4108,27 +4108,27 @@ elif seccion == "Assess (4×4 Rubric)":
 
         col1, col2 = st.columns([2, 1])
 
-        # ---------------- COLUMNA IZQUIERDA: Selección y navegación ----------------
+        # ---------------- LEFT COLUMN: Selection and navigation ----------------
         with col1:
-            # Select solo con temas únicos
+            # Select from unique topics only
             tema_sel = st.selectbox(
-                "Selecciona imagen por tema",
+                "Select an image by topic",
                 temas_unicos,
                 key="eval_tema_sel"
             )
 
-            # --- Status de navegación por tema ---
+            # --- Topic navigation status ---
             if "eval_tema_prev" not in st.session_state:
                 st.session_state.eval_tema_prev = tema_sel
             if "eval_img_idx" not in st.session_state:
                 st.session_state.eval_img_idx = 0
 
-            # Si el usuario cambia de tema, reiniciar índice
+            # If the user changes the topic, reset the index
             if tema_sel != st.session_state.eval_tema_prev:
                 st.session_state.eval_tema_prev = tema_sel
                 st.session_state.eval_img_idx = 0
 
-            # Subconjunto de imágenes del tema elegido
+            # Subset of images for the selected topic
             subset = df_meta[df_meta["tema"] == tema_sel].reset_index(drop=True)
             if subset.empty:
                 st.warning("There are no images for this topic.")
@@ -4136,7 +4136,7 @@ elif seccion == "Assess (4×4 Rubric)":
 
             n_imgs = len(subset)
 
-            # Índice actual dentro del tema
+            # Current index within the topic
             idx = st.session_state.eval_img_idx
             if idx < 0:
                 idx = 0
@@ -4144,10 +4144,10 @@ elif seccion == "Assess (4×4 Rubric)":
                 idx = n_imgs - 1
             st.session_state.eval_img_idx = idx
 
-            # Fila actual (imagen seleccionada)
+            # Current row (selected image)
             meta = subset.iloc[idx]
 
-            # --- Layout: flecha izquierda · imagen · flecha derecha ---
+            # --- Layout: left arrow · image · right arrow ---
             c_left, c_center, c_right = st.columns([1, 4, 1])
 
             with c_left:
@@ -4164,9 +4164,9 @@ elif seccion == "Assess (4×4 Rubric)":
                             f"[{meta['herramienta']}] (v={meta['version']})"
                 )
 
-                st.caption(f"Image {idx+1} of {n_imgs} for topic «{tema_sel}»")
+                st.caption(f"Image {idx+1} of {n_imgs} for topic “{tema_sel}”")
                 
-                # 🆕 MOSTRAR BADGE SI ES GPT-IMAGE
+                # 🆕 DISPLAY BADGE IF IT IS GPT-IMAGE
                 herramienta = meta.get('herramienta', '')
                 if 'gpt-image' in str(herramienta).lower():
                     st.markdown("""
@@ -4185,7 +4185,7 @@ elif seccion == "Assess (4×4 Rubric)":
                     """, unsafe_allow_html=True)
 
                 # =====================================================
-                # 🤖 EVALUACIÓN IA (MOSTRAR TAMBIÉN EN RÚBRICA 4×4)
+                # 🤖 AI ASSESSMENT (ALSO DISPLAY IN THE 4×4 RUBRIC)
                 # =====================================================
                 st.markdown("---")
                 st.markdown("### 🤖 AI Assessment")
@@ -4209,17 +4209,17 @@ elif seccion == "Assess (4×4 Rubric)":
                                     <span style="color: #a78bfa; font-weight: 600; font-size: 1.1rem;">Image Assessed by AI</span>
                                 </div>
                                 <div style="color: #64748b; font-size: 0.85rem;">
-                                    📅 Evaluada el: {eval_row.get('fecha', 'N/A')}
+                                    📅 Assessed on: {eval_row.get('fecha', 'N/A')}
                                 </div>
                             </div>
                             """, unsafe_allow_html=True)
 
-                            # --- PUNTUACIONES IA ---
+                            # --- AI SCORES ---
                             coherencia = eval_row.get('coherencia', 0)
                             fidelidad = eval_row.get('fidelidad', 0)
                             claridad = eval_row.get('claridad', 0)
 
-                            # Show métricas con HTML (evita columnas anidadas)
+                            # Display metrics with HTML (avoids nested columns)
                             if coherencia > 0 or fidelidad > 0 or claridad > 0:
                                 st.markdown(f"""
                                 <div style="display: flex; gap: 16px; margin: 20px 0;">
@@ -4227,7 +4227,7 @@ elif seccion == "Assess (4×4 Rubric)":
                                                 border-radius: 12px; padding: 20px; flex: 1; text-align: center;
                                                 border: 1px solid rgba(139, 92, 246, 0.3);">
                                         <div style="color: #94a3b8; font-size: 0.85rem; font-weight: 500; margin-bottom: 8px;">
-                                            📊 Coherencia
+                                            📊 Coherence
                                         </div>
                                         <div style="color: #a78bfa; font-size: 2rem; font-weight: bold;">
                                             {coherencia}/5
@@ -4237,7 +4237,7 @@ elif seccion == "Assess (4×4 Rubric)":
                                                 border-radius: 12px; padding: 20px; flex: 1; text-align: center;
                                                 border: 1px solid rgba(139, 92, 246, 0.3);">
                                         <div style="color: #94a3b8; font-size: 0.85rem; font-weight: 500; margin-bottom: 8px;">
-                                            🎯 Fidelidad
+                                            🎯 Fidelity
                                         </div>
                                         <div style="color: #a78bfa; font-size: 2rem; font-weight: bold;">
                                             {fidelidad}/5
@@ -4247,7 +4247,7 @@ elif seccion == "Assess (4×4 Rubric)":
                                                 border-radius: 12px; padding: 20px; flex: 1; text-align: center;
                                                 border: 1px solid rgba(139, 92, 246, 0.3);">
                                         <div style="color: #94a3b8; font-size: 0.85rem; font-weight: 500; margin-bottom: 8px;">
-                                            ✨ Claridad
+                                            ✨ Clarity
                                         </div>
                                         <div style="color: #a78bfa; font-size: 2rem; font-weight: bold;">
                                             {claridad}/5
@@ -4285,7 +4285,7 @@ elif seccion == "Assess (4×4 Rubric)":
                     disabled=(idx >= n_imgs - 1)
                 )
 
-            # Actualizar índice al pulsar flechas
+            # Update the index when an arrow is clicked
             if prev_btn:
                 st.session_state.eval_img_idx = idx - 1
                 rerun()
@@ -4293,17 +4293,17 @@ elif seccion == "Assess (4×4 Rubric)":
                 st.session_state.eval_img_idx = idx + 1
                 rerun()
 
-            # Info extra debajo de la imagen
+            # Additional information below the image
             st.caption(
-                f"Contrast≈{meta['wcag_ratio']} | Edge dens={meta['edge_density']} | "
+                f"Contrast ≈{meta['wcag_ratio']} | Edge density={meta['edge_density']} | "
                 f"Alt: {str(meta['alt_text'])[:100]}..."
             )
 
-        # ---------------- COLUMNA DERECHA: Formulario de rúbrica ----------------
+        # ---------------- RIGHT COLUMN: Rubric form ----------------
         with col2:
-            # Name del evaluador
+            # Evaluator name
             rater = st.text_input(
-                "Name del evaluador (docente/estudiante)",
+                "Evaluator name (instructor/student)",
                 value=user_name or "",
                 key="eval_rater"
             )
@@ -4314,11 +4314,12 @@ elif seccion == "Assess (4×4 Rubric)":
             st.markdown("### 4×4 Rubric")
 
             with st.form("form_rubrica"):
-                # ---------- CRITERIOS UNO POR UNO ----------
+                # ---------- CRITERIA ONE BY ONE ----------
                 for key, q in CRITERIA:
-                    st.markdown(f"**{key.capitalize()}** — {q}")
+                    label = {"fidelidad": "Fidelity", "claridad": "Clarity", "pertinencia": "Relevance", "equidad": "Equity"}.get(key, key.capitalize())
+                    st.markdown(f"**{label}** — {q}")
 
-                    # Descriptores de niveles 1–4
+                    # Level 1–4 descriptors
                     descs = LEVEL_DESC.get(key, {})
                     with st.expander("View Levels (1–4)", expanded=False):
                         for nivel in range(1, 5):
@@ -4328,7 +4329,7 @@ elif seccion == "Assess (4×4 Rubric)":
 
                     # Slider 1–4
                     puntajes[key] = st.slider(
-                        f"Score for {key}",
+                        f"Score for {label}",
                         min_value=1,
                         max_value=4,
                         value=3,
@@ -4336,7 +4337,7 @@ elif seccion == "Assess (4×4 Rubric)":
                         key=f"sl_{key}"
                     )
 
-                    # Texto corto del nivel elegido
+                    # Short description of the selected level
                     if descs.get(puntajes[key]):
                         st.caption(
                             f"Selected level ({puntajes[key]}): "
@@ -4344,21 +4345,21 @@ elif seccion == "Assess (4×4 Rubric)":
                         )
 
                     comentarios[key] = st.text_area(
-                        f"Specific comment about {key}",
+                        f"Specific comment about {label}",
                         height=60,
                         key=f"tx_{key}"
                     )
 
                     st.markdown("---")
 
-                # ---------- SÍNTESIS GLOBAL ----------
+                # ---------- OVERALL SUMMARY ----------
                 st.markdown("### Overall Image Summary")
 
                 decision_uso_key = st.radio(
                     "Would you use this image in class?",
                     options=list(DECISION_USO.keys()),
                     format_func=lambda k: DECISION_USO[k],
-                    index=1,  # por defecto: "usar_con_ajustes"
+                    index=1,  # default: "usar_con_ajustes"
                     key="eval_decision_uso"
                 )
 
@@ -4366,7 +4367,7 @@ elif seccion == "Assess (4×4 Rubric)":
                     "Overall severity of detected issues",
                     options=list(SEVERIDAD_GLOBAL.keys()),
                     format_func=lambda k: SEVERIDAD_GLOBAL[k],
-                    index=2,  # por defecto: "moderados"
+                    index=2,  # default: "moderados"
                     key="eval_severidad"
                 )
 
@@ -4381,7 +4382,7 @@ elif seccion == "Assess (4×4 Rubric)":
                     disabled=(rater.strip() == "")
                 )
 
-            # ---------- GUARDAR EN CSV ----------
+            # ---------- SAVE TO CSV ----------
             if enviado:
                 now = datetime.now().isoformat(timespec="seconds")
                 new_rows = []
@@ -4391,7 +4392,7 @@ elif seccion == "Assess (4×4 Rubric)":
                         "image_id": meta["image_id"],
                         "tema": meta["tema"],
                         "concepto": meta["concepto"],
-                        "herramienta": meta.get("herramienta", "N/A"),  # 🆕 Incluir herramienta
+                        "herramienta": meta.get("herramienta", "N/A"),  # 🆕 Include the tool
                         "rater": rater.strip() or user_name,
                         "criterio": key,
                         "puntaje": puntajes[key],
@@ -4414,7 +4415,7 @@ elif seccion == "Assess (4×4 Rubric)":
                     extra={
                         "scores": puntajes,
                         "tema": meta["tema"],
-                        "herramienta": meta.get("herramienta", "N/A"),  # 🆕 Log herramienta
+                        "herramienta": meta.get("herramienta", "N/A"),  # 🆕 Log the tool
                         "decision_uso": decision_uso_key,
                         "severidad": severidad_key
                     }
@@ -4422,7 +4423,7 @@ elif seccion == "Assess (4×4 Rubric)":
 
                 st.success("✅ Assessment successfully recorded.")
 
-        # ------- Resumen de evaluaciones de ESA imagen -------
+        # ------- Assessment summary for THIS image -------
         df_img = df_eval[df_eval["image_id"] == meta["image_id"]]
         if df_img.empty:
             st.info("There are no assessments for this image yet.")
@@ -4430,9 +4431,10 @@ elif seccion == "Assess (4×4 Rubric)":
             st.markdown("---")
             st.subheader("📊 Assessment Summary")
             
-            # Promedio por criterio
+            # Average by criterion
             piv = df_img.pivot_table(index="criterio", values="puntaje", aggfunc="mean")
-            st.write(piv)
+            piv_display = piv.rename(index={"fidelidad": "Fidelity", "claridad": "Clarity", "pertinencia": "Relevance", "equidad": "Equity"}, columns={"puntaje": "Score"})
+            st.write(piv_display)
             
             min_crit = piv["puntaje"].min()
             avg_all = piv["puntaje"].mean()
@@ -4443,8 +4445,9 @@ elif seccion == "Assess (4×4 Rubric)":
             elif min_crit < 3:
                 sugerencia = "ajustar"
             
+            sugerencia_display = {"aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(sugerencia, sugerencia)
             st.success(
-                f"Recommendation: **{sugerencia}** (minimum criterion={min_crit:.2f}, "
+                f"Recommendation: **{sugerencia_display}** (minimum criterion={min_crit:.2f}, "
                 f"average={avg_all:.2f})"
             )
 
@@ -4467,8 +4470,8 @@ elif seccion == "Assess (4×4 Rubric)":
                     "Average Cohen κ by criterion:",
                     pd.DataFrame(
                         {
-                            "criterio": [k for k, _ in CRITERIA],
-                            "kappa": [kappas[k] for k, _ in CRITERIA],
+                            "Criterion": [{"fidelidad": "Fidelity", "claridad": "Clarity", "pertinencia": "Relevance", "equidad": "Equity"}.get(k, k) for k, _ in CRITERIA],
+                            "Kappa": [kappas[k] for k, _ in CRITERIA],
                         }
                     ),
                 )
@@ -4479,20 +4482,22 @@ elif seccion == "Assess (4×4 Rubric)":
                     else "Fleiss κ: insufficient data to calculate"
                 )
 
-            # Decisiones globales
+            # Overall decisions
             if {"decision_uso","severidad","comentario_global"}.issubset(df_img.columns):
                 st.subheader("Recorded Overall Decisions")
                 resumen_global = (
                     df_img[["rater","decision_uso","severidad","comentario_global"]]
                     .drop_duplicates()
+                    .rename(columns={"rater": "Evaluator", "decision_uso": "Usage Decision", "severidad": "Severity", "comentario_global": "Overall Comment"})
                 )
                 st.dataframe(resumen_global)
 
-            # Actualizar estado (solo docente)
+            # Update status (instructors only)
             if is_docente:
                 nuevo_estado = st.selectbox(
                     "Update Catalog Status",
                     ["pendiente","aceptar","ajustar","descartar"],
+                    format_func=lambda value: {"pendiente": "Pending", "aceptar": "Approved", "ajustar": "Needs Revision", "descartar": "Rejected"}.get(value, value),
                     index=["pendiente","aceptar","ajustar","descartar"].index(
                         meta["estado"]
                     )
@@ -4515,13 +4520,13 @@ elif seccion == "Assess (4×4 Rubric)":
 
 
 # -------------------------------------------------------
-# 📊 RESUMEN Y REPORTES - DASHBOARD MEJORADO
+# 📊 SUMMARY AND REPORTS - ENHANCED DASHBOARD
 # -------------------------------------------------------
 elif seccion == "Summary and Reports":
     # ========== CSS PERSONALIZADO ==========
     st.markdown("""
     <style>
-    /* Tarjetas de métricas */
+    /* Metric cards */
     .metric-card {
         background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
         border-radius: 16px;
@@ -4552,7 +4557,7 @@ elif seccion == "Summary and Reports":
         letter-spacing: 1px;
     }
     
-    /* Sección de estadísticas */
+    /* Statistics section */
     .stats-section {
         background: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.6) 100%);
         border-radius: 20px;
@@ -4599,15 +4604,15 @@ elif seccion == "Summary and Reports":
         </div>
         """, unsafe_allow_html=True)
     else:
-        # ========== MÉTRICAS PRINCIPALES ==========
+        # ========== KEY METRICS ==========
         st.markdown("### 📈 General Metrics")
         
         col1, col2, col3, col4 = st.columns(4)
         
-        # Total de imágenes
+        # Total images
         total_imagenes = len(df_meta)
         
-        # Contadores por estado
+        # Counts by status
         pendientes = int((df_meta["estado"] == "pendiente").sum())
         aceptadas = int((df_meta["estado"] == "aceptar").sum())
         ajustar = int((df_meta["estado"] == "ajustar").sum())
@@ -4652,16 +4657,16 @@ elif seccion == "Summary and Reports":
         
         st.markdown("<br>", unsafe_allow_html=True)
         
-        # ========== GRÁFICOS Y ESTADÍSTICAS ==========
+        # ========== CHARTS AND STATISTICS ==========
         col_left, col_right = st.columns([1, 1])
         
         with col_left:
             st.markdown('<div class="stats-section">', unsafe_allow_html=True)
             st.markdown('<div class="section-title">📋 Distribution by Status</div>', unsafe_allow_html=True)
             
-            # Crear gráfico de barras con porcentajes
+            # Create a bar chart with percentages
             estados_data = pd.DataFrame({
-                'Status': ['Pendiente', 'Aceptar', 'Ajustar', 'Descartar'],
+                'Status': ['Pending', 'Approved', 'Needs Revision', 'Rejected'],
                 'Count': [pendientes, aceptadas, ajustar, descartadas],
                 'Color': ['#fbbf24', '#22c55e', '#3b82f6', '#ef4444']
             })
@@ -4687,7 +4692,7 @@ elif seccion == "Summary and Reports":
             st.markdown('<div class="stats-section">', unsafe_allow_html=True)
             st.markdown('<div class="section-title">🛠️ Distribution by Tool</div>', unsafe_allow_html=True)
             
-            # Contar por herramienta
+            # Count by tool
             herramientas = df_meta['herramienta'].value_counts()
             
             for herramienta, cantidad in herramientas.items():
@@ -4708,13 +4713,13 @@ elif seccion == "Summary and Reports":
             
             st.markdown('</div>', unsafe_allow_html=True)
         
-        # ========== DISTRIBUCIÓN POR TEMA ==========
+        # ========== DISTRIBUTION BY TOPIC ==========
         st.markdown('<div class="stats-section">', unsafe_allow_html=True)
         st.markdown('<div class="section-title">🏷️ Distribution by Topic</div>', unsafe_allow_html=True)
         
         temas = df_meta['tema'].value_counts()
         
-        # Show en grid de 3 columnas
+        # Display in a 3-column grid
         tema_cols = st.columns(min(3, len(temas)))
         
         for idx, (tema, cantidad) in enumerate(temas.items()):
@@ -4736,11 +4741,11 @@ elif seccion == "Summary and Reports":
         
         st.markdown('</div>', unsafe_allow_html=True)
         
-        # ========== MÉTRICAS TÉCNICAS PROMEDIO ==========
+        # ========== AVERAGE TECHNICAL METRICS ==========
         st.markdown('<div class="stats-section">', unsafe_allow_html=True)
         st.markdown('<div class="section-title">📊 Average Technical Metrics</div>', unsafe_allow_html=True)
         
-        # Filtrar valores válidos
+        # Filter valid values
         wcag_values = df_meta['wcag_ratio'].dropna()
         wcag_values = wcag_values[wcag_values > 0]
         
@@ -4761,7 +4766,7 @@ elif seccion == "Summary and Reports":
                         {wcag_avg:.2f}
                     </div>
                     <div style="color: #94a3b8; font-size: 0.9rem;">
-                        Contrast WCAG Promedio
+                        Average WCAG Contrast
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -4779,7 +4784,7 @@ elif seccion == "Summary and Reports":
                         {edge_avg:.3f}
                     </div>
                     <div style="color: #94a3b8; font-size: 0.9rem;">
-                        Densidad Bordes Promedio
+                        Average Edge Density
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -4787,7 +4792,7 @@ elif seccion == "Summary and Reports":
                 st.info("No Edge Density data")
         
         with col_m3:
-            # Conteo de imágenes con evaluación IA
+            # Count of images with AI assessment
             ia_eval_path = Path("data/ia_evaluations/ia_eval.csv")
             
             if ia_eval_path.exists():
@@ -4805,7 +4810,7 @@ elif seccion == "Summary and Reports":
                     {evaluadas_ia}
                 </div>
                 <div style="color: #94a3b8; font-size: 0.9rem;">
-                    Evaluadas por IA ({porcentaje_ia:.1f}%)
+                    AI-assessed images ({porcentaje_ia:.1f}%)
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -4814,7 +4819,7 @@ elif seccion == "Summary and Reports":
 
         st.title("📊 Image Generation Statistics")
 
-        # 👇 AQUÍ VA TU CÓDIGO
+        # 👇 YOUR CODE GOES HERE
         stats = obtener_estadisticas()
 
         st.write("### 🔢 Total Images")
@@ -4830,7 +4835,7 @@ elif seccion == "Summary and Reports":
         st.write("### 📐 By Size")
         st.write(stats["por_size"])
         
-        # ========== TABLA DE EVALUACIONES ==========
+        # ========== ASSESSMENT TABLE ==========
         st.markdown("---")
         st.markdown("### 📋 Average Rubric Scores per Image")
         
@@ -4846,23 +4851,27 @@ elif seccion == "Summary and Reports":
             
             merged = df_meta.merge(piv, on="image_id", how="left")
             
-            # Seleccionar columnas relevantes
+            # Select relevant columns
             cols_mostrar = ['image_id', 'tema', 'concepto', 'herramienta', 'estado']
             
-            # Añadir criterios si existen
+            # Add criteria if available
             for criterio in ['fidelidad', 'claridad', 'pertinencia', 'equidad']:
                 if criterio in merged.columns:
                     cols_mostrar.append(criterio)
             
-            merged_display = merged[cols_mostrar]
+            merged_display = merged[cols_mostrar].rename(columns={
+                "image_id": "Image ID", "tema": "Topic", "concepto": "Concept",
+                "herramienta": "Tool", "estado": "Status", "fidelidad": "Fidelity",
+                "claridad": "Clarity", "pertinencia": "Relevance", "equidad": "Equity"
+            })
             
             st.dataframe(
             merged_display,
-            use_container_width=True,  # ✅ ESTE SÍ EXISTE
+            use_container_width=True,  # ✅ THIS ONE EXISTS
             hide_index=True
             )
         
-        # ========== EXPORTACIONES (SOLO DOCENTE) ==========
+        # ========== EXPORTS (INSTRUCTORS ONLY) ==========
         if is_docente:
             st.markdown("---")
             st.markdown("### 📥 Exports")
@@ -4874,34 +4883,45 @@ elif seccion == "Summary and Reports":
                 <div class="stats-section">
                     <div class="section-title">📥 Export Data</div>
                     <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px;">
-                        Descarga los datos en el formato que prefieras
+                        Download the data in your preferred format
                     </p>
                 </div>
                 """, unsafe_allow_html=True)
                 
-                # Preparar datos
+                # Prepare data
                 merged = df_eval.merge(
                     df_meta, 
                     on=["image_id", "tema", "concepto"], 
                     how="right"
                 )
                 
-                # Limpiar datos
+                # Clean data
                 df_limpio = merged.copy()
                 
-                # Limpiar saltos de línea y textos
+                # Clean line breaks and text
                 for col in df_limpio.select_dtypes(include=['object']).columns:
                     df_limpio[col] = df_limpio[col].fillna('').apply(
                         lambda x: ' '.join(str(x).replace('\n', ' ').replace('\r', ' ').split())
                     )
                 
-                # Truncar prompts muy largos
+                # Truncate very long prompts
                 if 'prompt' in df_limpio.columns:
                     df_limpio['prompt'] = df_limpio['prompt'].apply(
                         lambda x: x[:150] + '...' if len(x) > 150 else x
                     )
+
+                df_limpio = df_limpio.rename(columns={
+                    "image_id": "Image ID", "tema": "Topic", "concepto": "Concept",
+                    "herramienta": "Tool", "prompt": "Prompt", "version": "Version",
+                    "fecha": "Date", "autor": "Author", "alt_text": "Alternative Text",
+                    "ruta": "Image Path", "wcag_ratio": "WCAG Contrast Ratio",
+                    "edge_density": "Edge Density", "estado": "Status", "rater": "Evaluator",
+                    "criterio": "Criterion", "puntaje": "Score", "comentario": "Comment",
+                    "decision_uso": "Usage Decision", "severidad": "Severity",
+                    "comentario_global": "Overall Comment", "timestamp": "Timestamp"
+                })
                 
-                # Botones lado a lado
+                # Side-by-side buttons
                 col_csv, col_excel = st.columns(2)
                 
                 with col_csv:
@@ -4914,7 +4934,7 @@ elif seccion == "Summary and Reports":
                     st.download_button(
                         label="📄 CSV",
                         data=csv_content,
-                        file_name=f"consolidado_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
+                        file_name=f"consolidated_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
                         mime="text/csv",
                         
                     )
@@ -4924,13 +4944,13 @@ elif seccion == "Summary and Reports":
                     excel_buffer = io.BytesIO()
                     
                     with pd.ExcelWriter(excel_buffer, engine='openpyxl') as writer:
-                        df_limpio.to_excel(writer, sheet_name='Datos', index=False)
+                        df_limpio.to_excel(writer, sheet_name='Data', index=False)
                         
-                        # Formato básico
+                        # Basic formatting
                         workbook = writer.book
-                        worksheet = writer.sheets['Datos']
+                        worksheet = writer.sheets['Data']
                         
-                        # Ajustar anchos
+                        # Adjust column widths
                         for idx, col in enumerate(df_limpio.columns, 1):
                             worksheet.column_dimensions[chr(64 + idx if idx <= 26 else 64 + (idx // 26 - 1))].width = 15
                     
@@ -4939,7 +4959,7 @@ elif seccion == "Summary and Reports":
                     st.download_button(
                         label="📊 Excel",
                         data=excel_buffer,
-                        file_name=f"consolidado_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
+                        file_name=f"consolidated_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         
                     )
@@ -4956,36 +4976,43 @@ elif seccion == "Summary and Reports":
                 </div>
                 """, unsafe_allow_html=True)
                 
-                # Filtrar aceptadas
+                # Filter approved images
                 aceptadas = df_meta[df_meta["estado"] == "aceptar"].copy()
                 
                 if aceptadas.empty:
                     st.warning("There are no approved images yet.")
                 else:
-                    # Crear ZIP en memoria
+                    # Create ZIP in memory
                     import io
                     import zipfile
                     
                     zip_buffer = io.BytesIO()
                     
                     with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as z:
-                        # Añadir CSV de metadatos
-                        csv_metadata = aceptadas.to_csv(index=False, encoding="utf-8")
-                        z.writestr("metadata_curado.csv", csv_metadata)
+                        # Add metadata CSV
+                        export_metadata = aceptadas.rename(columns={
+                            "image_id": "Image ID", "tema": "Topic", "concepto": "Concept",
+                            "herramienta": "Tool", "prompt": "Prompt", "version": "Version",
+                            "fecha": "Date", "autor": "Author", "alt_text": "Alternative Text",
+                            "ruta": "Image Path", "wcag_ratio": "WCAG Contrast Ratio",
+                            "edge_density": "Edge Density", "estado": "Status"
+                        })
+                        csv_metadata = export_metadata.to_csv(index=False, encoding="utf-8")
+                        z.writestr("curated_metadata.csv", csv_metadata)
                         
-                        # Añadir imágenes
+                        # Add images
                         for _, row in aceptadas.iterrows():
                             img_path = Path(row["ruta"])
                             if img_path.exists():
-                                # Leer imagen
+                                # Read image
                                 with open(img_path, 'rb') as f:
                                     img_data = f.read()
                                 
-                                # Agregar al ZIP con estructura de carpetas
-                                archivo_en_zip = f"imagenes/{img_path.name}"
+                                # Add to ZIP with folder structure
+                                archivo_en_zip = f"images/{img_path.name}"
                                 z.writestr(archivo_en_zip, img_data)
                         
-                        # Agregar README
+                        # Add README
                         readme_content = f"""# Curated Image Dataset
                         
         Export date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
@@ -4994,7 +5021,7 @@ elif seccion == "Summary and Reports":
 
         ## Contents
 
-        - metadata_curado.csv: Information for all images
+        - curated_metadata.csv: Information for all images
         - images/: Folder containing approved images
 
         ## System
@@ -5004,14 +5031,14 @@ elif seccion == "Summary and Reports":
         """
                         z.writestr("README.txt", readme_content)
                     
-                    # Preparar para descarga
+                    # Prepare for download
                     zip_buffer.seek(0)
                     
-                    # Botón de descarga directa
+                    # Direct download button
                     st.download_button(
-                        label=f"📥 Download ZIP ({len(aceptadas)} imágenes)",
+                        label=f"📥 Download ZIP ({len(aceptadas)} images)",
                         data=zip_buffer,
-                        file_name=f"banco_curado_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip",
+                        file_name=f"curated_image_bank_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip",
                         mime="application/zip",
                         
                     )
@@ -5025,7 +5052,7 @@ elif seccion == "Summary and Reports":
             st.info("🔒 Exports are available to instructors only.")
 
 # -------------------------------------------------------
-# Ajustes
+# Settings
 # -------------------------------------------------------
 else:
     st.header("Settings and Notes")
@@ -5033,10 +5060,10 @@ else:
 - This monitor implements the collaborative 4×4 rubric and basic objective metrics.
 - To support the rubric, the prototype calculates approximate contrast and edge density metrics
   which are displayed to instructors, **without replacing human judgment**.
-- Incluye también un cuestionario de percepción tipo Likert y el cálculo de alfa de Cronbach para
-  evaluar la consistencia interna de la escala, en línea con el perfil metodológico.
+- Also includes a Likert-type perception questionnaire and Cronbach’s alpha calculation to
+  assess the scale’s internal consistency, in line with the methodological approach.
 - You can extend it with text–image similarity models (CLIP) and a small quality predictor
   trained on your own assessments (regression to the rubric mean).
-- Los archivos se guardan en la carpeta ./data
+- Files are saved in the ./data folder
 """)
 
